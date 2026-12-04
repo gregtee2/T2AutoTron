@@ -198,13 +198,20 @@ export const GlowingConnection = React.memo(function GlowingConnection({ data })
             data-testid="connection"
             style={{ color: strokeColor }}
         >
-            {/* Soft outer neon glow */}
+            {/* Layered translucent strokes = neon glow with zero expensive CSS blur/drop-shadow rasterization */}
             {isActive && (
-                <path
-                    className="t2-wire-glow"
-                    d={path}
-                    stroke={strokeColor}
-                />
+                <>
+                    <path
+                        className="t2-wire-halo"
+                        d={path}
+                        stroke={strokeColor}
+                    />
+                    <path
+                        className="t2-wire-glow"
+                        d={path}
+                        stroke={strokeColor}
+                    />
+                </>
             )}
             {/* Main crisp wire */}
             <path

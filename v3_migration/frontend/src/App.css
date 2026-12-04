@@ -824,7 +824,7 @@ div[style*="position: fixed"] input::placeholder {
   filter: drop-shadow(0 0 8px currentColor) !important;
 }
 
-/* Live Glowing Wires (GlowingConnection.jsx) */
+/* Live Glowing Wires (GlowingConnection.jsx) - zero CSS filter rasterization */
 .t2-wire-svg {
   overflow: visible !important;
   position: absolute;
@@ -838,22 +838,27 @@ div[style*="position: fixed"] input::placeholder {
   stroke-width: 3px;
   stroke-linecap: round;
   pointer-events: auto;
-  transition: stroke 0.25s ease, stroke-width 0.15s ease;
+  transition: stroke 0.2s ease, stroke-width 0.15s ease;
 }
 
 .t2-wire-active .t2-wire-main {
   stroke-width: 3.2px;
-  filter: drop-shadow(0 0 4px currentColor);
+}
+
+.t2-wire-halo {
+  fill: none;
+  stroke-width: 11px;
+  stroke-linecap: round;
+  opacity: 0.14;
+  pointer-events: none;
 }
 
 .t2-wire-glow {
   fill: none;
-  stroke-width: 9px;
+  stroke-width: 6px;
   stroke-linecap: round;
-  opacity: 0.24;
+  opacity: 0.28;
   pointer-events: none;
-  filter: blur(2.5px);
-  transition: stroke 0.25s ease, opacity 0.25s ease;
 }
 
 .t2-wire-flow {
@@ -868,16 +873,30 @@ div[style*="position: fixed"] input::placeholder {
 
 .t2-wire-dragging .t2-wire-main {
   stroke-dasharray: 8 6;
-  filter: drop-shadow(0 0 6px currentColor);
 }
 
 .t2-wire-svg:hover .t2-wire-main {
   stroke-width: 4.5px;
-  filter: drop-shadow(0 0 8px currentColor);
 }
 
 .t2-wire-svg:hover .t2-wire-glow {
-  opacity: 0.42;
+  opacity: 0.45;
+}
+
+/* Smooth Pan/Zoom: GPU layer promotion, node layout containment, pause animations while dragging/zooming */
+.rete-area > div,
+[data-testid="area"] > div {
+  will-change: transform;
+}
+
+[data-testid="node"],
+.rete-node {
+  contain: layout style;
+}
+
+.t2-canvas-interacting .t2-wire-flow,
+.t2-canvas-interacting .device-indicator.on {
+  animation-play-state: paused !important;
 }
 
 @keyframes t2-wire-flow {

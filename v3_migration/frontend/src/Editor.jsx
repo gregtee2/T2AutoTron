@@ -11,7 +11,7 @@ import "./sockets"; // Import socket patch globally
 
 
 // Debug mode - set to true to enable verbose console logging
-window.EDITOR_DEBUG = true;
+window.EDITOR_DEBUG = false;
 const EDITOR_DEBUG = window.EDITOR_DEBUG;
 const debug = (...args) => EDITOR_DEBUG && console.debug('[Editor]', ...args);
 
@@ -390,10 +390,50 @@ export function Editor() {
         // Uses trailing-edge debounce: waits for quiet period, then processes
         let processRunning = false;  // True while actually processing nodes
         let processRerunRequested = false;
+        let isViewportInteracting = false;
+        let viewportIdleTimer = null;
+
+        const flushPendingViewportWork = () => {
+            if (pendingNodeUpdates.size > 0) {
+                pendingNodeUpdates.forEach(id => {
+                    area.update("node", id);
+                });
+                pendingNodeUpdates.clear();
+                processRerunRequested = true;
+            }
+            if (processRerunRequested && !processRunning) {
+                processRerunRequested = false;
+                process();
+            }
+        };
+
+        const markViewportInteracting = () => {
+            if (!isViewportInteracting) {
+                isViewportInteracting = true;
+                container.classList.add('t2-canvas-interacting');
+            }
+            if (viewportIdleTimer) clearTimeout(viewportIdleTimer);
+            viewportIdleTimer = setTimeout(() => {
+                viewportIdleTimer = null;
+                isViewportInteracting = false;
+                container.classList.remove('t2-canvas-interacting');
+                flushPendingViewportWork();
+            }, 150);
+        };
+
+        // Defer heavy graph/DOM work while actively panning or zooming
+        area.addPipe(context => {
+            if (context.type === 'zoom' || context.type === 'translate') {
+                markViewportInteracting();
+            }
+            return context;
+        });
+        const onViewportWheel = () => markViewportInteracting();
+        container.addEventListener('wheel', onViewportWheel, { passive: true });
         
         const process = async () => {
-            // If actively processing, retain one trailing pass instead of losing the update.
-            if (processRunning) {
+            // If actively processing or user is panning/zooming, defer one trailing pass
+            if (processRunning || isViewportInteracting) {
                 processSkipCount++;
                 processRerunRequested = true;
                 return;
@@ -481,10 +521,14 @@ export function Editor() {
         
         const updateNode = (nodeId) => {
             pendingNodeUpdates.add(nodeId);
+
+            // If user is actively panning/zooming, flushPendingViewportWork() will flush when idle
+            if (isViewportInteracting) return;
             
             if (!nodeUpdateTimeout) {
                 nodeUpdateTimeout = setTimeout(() => {
                     nodeUpdateTimeout = null;
+                    if (isViewportInteracting) return;
                     // Update all pending nodes
                     pendingNodeUpdates.forEach(id => {
                         area.update("node", id);
@@ -1778,6 +1822,9 @@ export function Editor() {
                 container.removeEventListener('pointerdown', onPointerDown, { capture: true });
                 container.removeEventListener('click', onCanvasClick);
                 container.removeEventListener('pointermove', onNodeDragPanPointerMove, true);
+                container.removeEventListener('wheel', onViewportWheel);
+                if (viewportIdleTimer) clearTimeout(viewportIdleTimer);
+                container.classList.remove('t2-canvas-interacting');
                 window.removeEventListener('pointermove', onPointerMove);
                 window.removeEventListener('pointerup', onPointerUp);
                 window.removeEventListener('pointermove', onConnectionPanMove);
