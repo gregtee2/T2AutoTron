@@ -23,6 +23,7 @@ import { FastContextMenu } from "./FastContextMenu";
 import { TraceMap } from "./ui/TraceMap";
 import { validateGraph, repairGraph } from "./utils/graphValidation";
 import { apiUrl } from "./utils/apiBase";
+import { GlowingConnection, publishNodeOutputs, clearWireSignals } from "./components/GlowingConnection";
 
 // Custom Socket Component - adds data-socket-type and title for CSS styling
 const CustomSocket = React.memo(({ data, socketKey, side }) => {
@@ -424,7 +425,8 @@ export function Editor() {
                     engine.reset();
                     for (const node of nodes) {
                         try {
-                            await engine.fetch(node.id);
+                            const outputs = await engine.fetch(node.id);
+                            publishNodeOutputs(node.id, outputs);
                         } catch (e) {
                             // Silently ignore fetch errors (cancelled, no data method, etc.)
                         }
@@ -458,7 +460,8 @@ export function Editor() {
                 engine.reset();
                 for (const node of editor.getNodes()) {
                     try {
-                        await engine.fetch(node.id);
+                        const outputs = await engine.fetch(node.id);
+                        publishNodeOutputs(node.id, outputs);
                     } catch (e) {
                         // Silently ignore nodes without data() method
                     }
@@ -617,6 +620,9 @@ export function Editor() {
         // Register Custom Components
         render.addPreset(Presets.classic.setup({
             customize: {
+                connection() {
+                    return GlowingConnection;
+                },
                 node(context) {
                     const def = nodeRegistry.getByInstance(context.payload);
                     if (def) {
@@ -3777,6 +3783,7 @@ export function Editor() {
             const connections = editorInstance.getConnections();
             const nodes = editorInstance.getNodes();
             debug(`[handleClear] Removing ${connections.length} connections and ${nodes.length} nodes`);
+            clearWireSignals();
             
             for (const conn of connections) {
                 await editorInstance.removeConnection(conn.id);

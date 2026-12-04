@@ -129,6 +129,16 @@ body.performance-mode .rete-connection:hover path {
   stroke-width: 4px !important;
 }
 
+body.performance-mode .t2-wire-glow,
+body.performance-mode .t2-wire-flow {
+  display: none !important;
+}
+
+body.performance-mode .t2-wire-main {
+  filter: none !important;
+  transition: none !important;
+}
+
 /* ============================================================================
    REDUCE SOCKET STYLING COMPLEXITY
    ============================================================================ */
