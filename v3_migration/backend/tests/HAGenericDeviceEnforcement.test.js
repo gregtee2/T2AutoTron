@@ -709,4 +709,52 @@ describe('HA Generic frontend state enforcement', () => {
     expect(selectedIdsDuringSync).toEqual([[existingId, newId]]);
     expect(node.properties.selectedDeviceIds).toEqual([existingId, newId]);
   });
+
+  test('Enforce State fetches fresh HA state and recovers a failed device', async () => {
+    const id = 'ha_light.bar_lamp';
+    const node = createNode({
+      lastTriggerValue: true,
+      hadConnection: true,
+      perDeviceState: { [id]: { on: true, state: 'on' } },
+      fetchDeviceState: jest.fn().mockResolvedValue({ on: false, state: 'off' }),
+      syncFollowState: jest.fn().mockResolvedValue({ success: true })
+    });
+    node.setDeviceDesiredState(id, true, deviceLogic);
+    node.recordDeviceDelivery(id, { success: false, retryable: false, reason: 'HTTP 400' }, deviceLogic);
+    expect(node.deviceCommandStates[id].phase).toBe('failed');
+
+    await node.checkAndEnforceState();
+
+    expect(node.fetchDeviceState).toHaveBeenCalledWith(id, { fresh: true });
+    expect(node.deviceCommandStates[id].phase).toBe('pending');
+    expect(node.syncFollowState).toHaveBeenCalledWith(true, null);
+    node.clearCommandWake();
+  });
+
+  test('setDevicesState passes color_temp_kelvin on turn-on and matches _excludeDevices across ha_ prefix', async () => {
+    const id = 'ha_light.bar_lamp';
+    const node = createNode({
+      setDevicesState: NodeClass.prototype.setDevicesState,
+      updateStatus: jest.fn(),
+      getEffectiveTriggerSource: jest.fn(() => 'Bar Lamp')
+    });
+    pluginWindow.apiFetch = jest.fn().mockResolvedValue({ ok: true, status: 200 });
+
+    const skipped = await node.setDevicesState(true, {
+      mode: 'temp',
+      colorTemp: 3000,
+      brightness: 150,
+      _excludeDevices: ['light.bar_lamp']
+    });
+    expect(skipped.reason).toBe('effect_control');
+    expect(pluginWindow.apiFetch).not.toHaveBeenCalled();
+
+    await node.setDevicesState(true, { mode: 'temp', colorTemp: 3000, brightness: 150 });
+    const body = JSON.parse(pluginWindow.apiFetch.mock.calls[0][1].body);
+    expect(body.color_temp_kelvin).toBe(3000);
+    expect(body.hs_color).toBeUndefined();
+    expect(body.brightness).toBe(150);
+    clearTimeout(node._confirmationTimers[id]);
+    delete node._confirmationTimers[id];
+  });
 });

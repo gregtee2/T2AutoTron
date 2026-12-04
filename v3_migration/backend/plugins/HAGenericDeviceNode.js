@@ -595,12 +595,13 @@
             }
         }
 
-        scheduleDeviceConfirmation(id, desiredState) {
+        scheduleDeviceConfirmation(id, desiredState, confirmAfterMs = null) {
             if (this._confirmationTimers[id]) clearTimeout(this._confirmationTimers[id]);
+            const delayMs = confirmAfterMs ?? Math.max(2500, (this.getTransitionMs() ?? 1000) + 1500);
             this._confirmationTimers[id] = setTimeout(() => {
                 delete this._confirmationTimers[id];
                 this.verifyDeviceConfirmation(id, desiredState);
-            }, 2500);
+            }, delayMs);
         }
 
         async verifyDeviceConfirmation(id, desiredState) {
@@ -901,13 +902,12 @@
                     }
                 }
             } else {
-                needsUpdate = await this.processHSVInput(hsvInput) || needsUpdate;
-
                 const risingEdge = trigger && !this.lastTriggerValue;
                 const fallingEdge = !trigger && this.lastTriggerValue;
                 // Detect when a new connection is made (had no connection, now has one)
                 const newConnection = hasConnection && !this.hadConnection;
                 const mode = this.properties.triggerMode || "Follow";
+                let sentHsvWithTurnOn = false;
 
                 // DEBUG: Log sync decisions on newConnection
                 if (newConnection && mode === "Follow") {
@@ -920,10 +920,25 @@
                 else if (mode === "Follow" && (risingEdge || fallingEdge || newConnection)) {
                     // Pass HSV input when turning on so color is included in the command
                     await this.syncFollowState(trigger, trigger ? hsvInput : null);
+                    if (trigger && hsvInput && typeof hsvInput === 'object') {
+                        this.lastHsvInfo = JSON.stringify(hsvInput);
+                        sentHsvWithTurnOn = true;
+                    }
                     needsUpdate = true; 
                 }
-                else if (mode === "Turn On" && risingEdge) { await this.setDevicesState(true, hsvInput); needsUpdate = true; }
+                else if (mode === "Turn On" && risingEdge) {
+                    await this.setDevicesState(true, hsvInput);
+                    if (hsvInput && typeof hsvInput === 'object') {
+                        this.lastHsvInfo = JSON.stringify(hsvInput);
+                        sentHsvWithTurnOn = true;
+                    }
+                    needsUpdate = true;
+                }
                 else if (mode === "Turn Off" && risingEdge) { await this.setDevicesState(false); needsUpdate = true; }
+
+                if (!sentHsvWithTurnOn) {
+                    needsUpdate = await this.processHSVInput(hsvInput) || needsUpdate;
+                }
 
                 this.lastTriggerValue = trigger;
                 this.hadConnection = hasConnection;
@@ -1035,16 +1050,24 @@
             // Only enforce in Follow mode - other modes are edge-triggered
             if (mode !== "Follow") return;
             
+            const sharedLogic = window.T2SharedLogic || {};
             let mismatchFound = false;
             
             for (const id of this.properties.selectedDeviceIds) {
                 if (!id) continue;
-                const state = this.perDeviceState[id];
-                const actualOn = (window.T2SharedLogic || {}).normalizeObservedPowerState(state);
+                const freshState = typeof this.fetchDeviceState === 'function'
+                    ? await this.fetchDeviceState(id, { fresh: true })
+                    : null;
+                const state = freshState || this.perDeviceState[id];
+                const actualOn = sharedLogic.normalizeObservedPowerState(state);
                 if (actualOn === null) continue;
                 
                 if (expectedOn !== actualOn) {
                     mismatchFound = true;
+                    const cmdState = this.deviceCommandStates[id];
+                    if (cmdState?.phase === 'failed' && typeof sharedLogic.rearmDeviceCommandState === 'function') {
+                        this.deviceCommandStates[id] = sharedLogic.rearmDeviceCommandState(cmdState);
+                    }
                     if (this.properties.debug) {
                         console.log(`[HAGenericDeviceNode] ENFORCE: Device ${id} is ${actualOn ? 'ON' : 'OFF'} but should be ${expectedOn ? 'ON' : 'OFF'}`);
                     }
@@ -1623,7 +1646,7 @@
             // Filter out any devices that are currently under effect control
             const ids = this.properties.selectedDeviceIds.filter(id => {
                 if (!id) return false;
-                if (excludeDevices.includes(id)) {
+                if (excludeDevices.some(ex => isSameDevice(ex, id))) {
                     if (this.properties.debug) {
                         console.log(`[HAGenericDeviceNode] Skipping ${id} - under effect control`);
                     }
@@ -1795,7 +1818,7 @@
             const excludeDevices = hsvInfo?._excludeDevices || [];
             if (excludeDevices.length > 0) {
                 ids = ids.filter(id => {
-                    if (excludeDevices.includes(id)) {
+                    if (excludeDevices.some(ex => isSameDevice(ex, id))) {
                         if (this.properties.debug) {
                             console.log(`[HAGenericDeviceNode] Skipping ${id} - under effect control (setDevicesState)`);
                         }
@@ -1810,19 +1833,24 @@
             }
             
             const transitionMs = this.getTransitionMs();
+            const confirmAfterMs = Math.max(2500, (transitionMs ?? 1000) + 1500);
             
-            // Parse HSV info for color values when turning on
+            // Parse HSV / color temp info for color values when turning on
             let hs_color = null;
+            let color_temp_kelvin = null;
             let brightness = null;
             if (turnOn && hsvInfo && typeof hsvInfo === 'object') {
                 const sharedLogic = window.T2SharedLogic || {};
                 if (sharedLogic.normalizeHSVInput) {
                     const normalized = sharedLogic.normalizeHSVInput(hsvInfo);
                     hs_color = normalized.hs_color;
+                    color_temp_kelvin = normalized.colorTemp;
                     brightness = normalized.brightness;
                 } else {
                     // Fallback - inline logic
-                    if (Array.isArray(hsvInfo.hs_color)) {
+                    if (hsvInfo.mode === 'temp' && hsvInfo.colorTemp) {
+                        color_temp_kelvin = hsvInfo.colorTemp;
+                    } else if (Array.isArray(hsvInfo.hs_color)) {
                         hs_color = hsvInfo.hs_color;
                     } else if (hsvInfo.h !== undefined && hsvInfo.s !== undefined) {
                         hs_color = [hsvInfo.h, (hsvInfo.s ?? 0) * 100];
@@ -1888,7 +1916,8 @@
                 // Build HA payload - HA handles all device-specific translation
                 const payload = { on: turnOn, state: turnOn ? "on" : "off" };
                 if (turnOn && isLight) {
-                    if (hs_color) payload.hs_color = hs_color;
+                    if (color_temp_kelvin) payload.color_temp_kelvin = color_temp_kelvin;
+                    else if (hs_color) payload.hs_color = hs_color;
                     if (brightness !== null) payload.brightness = brightness;
                 }
                 if (transitionMs !== undefined) payload.transition = transitionMs;
@@ -1938,10 +1967,10 @@
                     succeeded++;
                     this.recordDeviceDelivery(id, {
                         success: true,
-                        confirmAfterMs: 2500,
+                        confirmAfterMs,
                         commandToken
                     }, contract);
-                    this.scheduleDeviceConfirmation(id, turnOn);
+                    this.scheduleDeviceConfirmation(id, turnOn, confirmAfterMs);
                 } catch (e) {
                     failed++;
                     retryableFailures++;

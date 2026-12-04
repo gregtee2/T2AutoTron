@@ -32,17 +32,23 @@
                 hs_color = info.hs_color;
             } else if (info.h !== undefined && info.s !== undefined) {
                 // Shorthand format { h: degrees, s: 0-1 }
-                hs_color = [info.h, (info.s ?? 0) * 100];
+                const hDeg = info.h <= 1 && info.h >= 0 && info.h !== 0 ? info.h : info.h;
+                hs_color = [hDeg, (info.s <= 1 ? (info.s ?? 0) * 100 : info.s)];
             } else if (info.hue !== undefined && info.saturation !== undefined) {
-                // Full format { hue: 0-1, saturation: 0-1 }
-                hs_color = [info.hue * 360, info.saturation * 100];
+                // Full format { hue: 0-1 (or degrees > 1), saturation: 0-1 (or percent > 1) }
+                const hueDeg = info.hue <= 1 ? info.hue * 360 : info.hue;
+                const satPct = info.saturation <= 1 ? info.saturation * 100 : info.saturation;
+                hs_color = [hueDeg, satPct];
             }
         }
 
         // Brightness - convert various formats to HA's 0-255
-        if (info.brightness !== undefined) {
-            brightness = info.brightness;
-        } else if (info.v !== undefined) {
+        if (info.brightness !== undefined && info.brightness !== null) {
+            // Treat strictly fractional (0 < b < 1) as normalized 0-1; >= 1 is already 0-255 (so brightness=1 stays 1, not 255)
+            brightness = (info.brightness > 0 && info.brightness < 1)
+                ? Math.round(info.brightness * 255)
+                : Math.min(255, Math.round(info.brightness));
+        } else if (info.v !== undefined && info.v !== null) {
             brightness = Math.round((info.v ?? 0) * 255);
         }
 

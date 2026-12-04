@@ -444,4 +444,80 @@ describe('HAGenericDeviceNode HSV safety', () => {
     );
     expect(JSON.parse(serviceCall[1].body).transition).toBe(0);
   });
+
+  test('backend preserves brightness=1 (not 255) and supports color_temp_kelvin without NaN hs_color', async () => {
+    const node = registry.create('HAGenericDeviceNode');
+    node.id = 'node_hsv_norm';
+    node.properties.transitionTime = 1000;
+    require('../src/engine/BackendEngine').frontendActive = false;
+    global.fetch.mockResolvedValueOnce({ ok: true });
+
+    await node.controlDevice('light.on_lamp', true, { mode: 'temp', colorTemp: 2700, brightness: 1 }, { trackCommand: false });
+
+    const serviceCall = global.fetch.mock.calls.find(([url]) =>
+      url === 'http://ha.local:8123/api/services/light/turn_on'
+    );
+    const body = JSON.parse(serviceCall[1].body);
+    expect(body.color_temp_kelvin).toBe(2700);
+    expect(body.hs_color).toBeUndefined();
+    expect(body.brightness).toBe(1);
+  });
+
+  test('backend scales confirmation timeout for long transitions', async () => {
+    const node = registry.create('HAGenericDeviceNode');
+    node.id = 'node_long_transition';
+    node.properties.transitionTime = 5000;
+    require('../src/engine/BackendEngine').frontendActive = false;
+    global.fetch.mockResolvedValueOnce({ ok: true });
+
+    const before = Date.now();
+    await node.controlDevice('light.on_lamp', true, null);
+
+    const state = node.getCommandState('light.on_lamp');
+    expect(state.confirmationDueAt - before).toBeGreaterThanOrEqual(6400);
+  });
+
+  test('backend periodic Enforce State polls HA after 60s and recovers failed devices', async () => {
+    const node = createReadyNode('light.off_lamp');
+    node.properties.triggerMode = 'Follow';
+    node.properties.enforceState = true;
+    node.lastTrigger = true;
+    node.hadConnection = true;
+    node.recordObservedCommandState('light.off_lamp', false);
+    node.setDesiredCommandState('light.off_lamp', true);
+    node.recordCommandDelivery('light.off_lamp', {
+      success: false,
+      retryable: false,
+      reason: 'HTTP 400'
+    });
+    expect(node.getCommandState('light.off_lamp').phase).toBe('failed');
+
+    // Simulate 61 seconds elapsed since last enforce check; HA reports light.off_lamp is 'off'
+    node._lastEnforceCheckAt = Date.now() - 61000;
+    await node.data({ trigger: [true] });
+
+    expect(node.controlDevice).toHaveBeenCalledWith(
+      'light.off_lamp',
+      true,
+      null,
+      { trackDesired: false }
+    );
+  });
+
+  test('backend Toggle mode reads fresh HA state instead of stale deviceStates', async () => {
+    const node = createReadyNode('light.off_lamp');
+    node.properties.triggerMode = 'Toggle';
+    node.lastTrigger = false;
+    node.hadConnection = true;
+    // Stale local cache says ON, but HA actually reports light.off_lamp is OFF
+    node.deviceStates['light.off_lamp'] = true;
+
+    await node.data({ trigger: [true] });
+
+    expect(node.controlDevice).toHaveBeenCalledWith(
+      'light.off_lamp',
+      true,
+      undefined
+    );
+  });
 });

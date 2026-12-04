@@ -10,6 +10,7 @@ const engineLogger = require('../engineLogger');
 const deviceAudit = require('../deviceAudit');
 const commandTracker = require('../commandTracker');
 const {
+  normalizeHSVInput,
   createDeviceCommandState,
   setDesiredDeviceState,
   recordObservedDeviceState,
@@ -810,6 +811,7 @@ class HAGenericDeviceNode {
     this.commandStates = {};
     this.commandStatus = { phase: 'idle', desiredState: null, pending: 0, failed: 0 };
     this.awaitingTriggerBaseline = false;
+    this._lastEnforceCheckAt = Date.now();
   }
 
   restore(data) {
@@ -824,6 +826,7 @@ class HAGenericDeviceNode {
     this.commandStates = {};
     this.commandStatus = { phase: 'idle', desiredState: null, pending: 0, failed: 0 };
     this.awaitingTriggerBaseline = false;
+    this._lastEnforceCheckAt = Date.now();
   }
 
   getCommandState(entityId) {
@@ -914,6 +917,17 @@ class HAGenericDeviceNode {
   }
 
   async refreshCommandObservations(entityIds, now = Date.now()) {
+    const ENFORCE_CHECK_INTERVAL_MS = 60000;
+    const enforceCheckDue =
+      !!this.properties.enforceState &&
+      (this.properties.triggerMode || 'Follow') === 'Follow' &&
+      this.lastTrigger !== undefined &&
+      this.lastTrigger !== null &&
+      (now - (this._lastEnforceCheckAt || 0)) >= ENFORCE_CHECK_INTERVAL_MS;
+    if (enforceCheckDue) {
+      this._lastEnforceCheckAt = now;
+    }
+
     const confirmationDueById = new Map(entityIds.map(entityId => {
       const state = this.getCommandState(entityId);
       return [entityId,
@@ -930,7 +944,7 @@ class HAGenericDeviceNode {
         now >= (state.nextRetryAt || 0)
       ];
     }));
-    const needsFreshCommandObservation = entityIds.some(entityId =>
+    const needsFreshCommandObservation = enforceCheckDue || entityIds.some(entityId =>
       confirmationDueById.get(entityId) || retryDueById.get(entityId)
     );
     const commandRefreshSucceeded = needsFreshCommandObservation
@@ -940,12 +954,13 @@ class HAGenericDeviceNode {
     for (const entityId of entityIds) {
       const state = this.getCommandState(entityId);
       const confirmationDue = confirmationDueById.get(entityId);
-      const observationDue = state.observedState === null ||
+      const observationDue = enforceCheckDue ||
+        state.observedState === null ||
         confirmationDue ||
         retryDueById.get(entityId);
       if (!observationDue) continue;
 
-      const requiresFreshObservation = confirmationDue || retryDueById.get(entityId);
+      const requiresFreshObservation = enforceCheckDue || confirmationDue || retryDueById.get(entityId);
       const observed = requiresFreshObservation
         ? (commandRefreshSucceeded ? bulkStateCache.states.get(entityId) || null : null)
         : await bulkStateCache.getState(entityId);
@@ -954,6 +969,14 @@ class HAGenericDeviceNode {
 
       const current = this.getCommandState(entityId);
       if (
+        enforceCheckDue &&
+        current.phase === 'failed' &&
+        isOn !== null &&
+        isOn !== !!this.lastTrigger
+      ) {
+        this.commandStates[entityId] = rearmDeviceCommandState(current, now);
+        this.updateCommandStatus();
+      } else if (
         confirmationDue &&
         current.phase !== 'confirmed' &&
         current.desiredState !== null
@@ -1110,20 +1133,31 @@ class HAGenericDeviceNode {
       entity_id: entityId
     };
 
+    const transitionMs = this.properties.transitionTime ?? 1000;
+    const confirmAfterMs = Math.max(2500, transitionMs + 1500);
+
     // Add transition time for lights
     if (domain === 'light') {
-      payload.transition = (this.properties.transitionTime ?? 1000) / 1000;
+      payload.transition = transitionMs / 1000;
       
-      // Add color info if turning on with HSV
+      // Add color info if turning on with HSV or color temp
       if (turnOn && hsv) {
-        payload.hs_color = [
-          Math.round((hsv.hue <= 1 ? hsv.hue : hsv.hue / 360) * 360),
-          Math.round((hsv.saturation <= 1 ? hsv.saturation : hsv.saturation / 100) * 100)
-        ];
-        payload.brightness = Math.round(
-          hsv.brightness <= 1 ? hsv.brightness * 255 :
-          hsv.brightness <= 255 ? hsv.brightness : 255
-        );
+        const normalized = normalizeHSVInput(hsv);
+        if (normalized.colorTemp) {
+          payload.color_temp_kelvin = normalized.colorTemp;
+        } else if (
+          Array.isArray(normalized.hs_color) &&
+          Number.isFinite(normalized.hs_color[0]) &&
+          Number.isFinite(normalized.hs_color[1])
+        ) {
+          payload.hs_color = [
+            Math.round(normalized.hs_color[0]),
+            Math.round(normalized.hs_color[1])
+          ];
+        }
+        if (normalized.brightness !== null && Number.isFinite(normalized.brightness)) {
+          payload.brightness = Math.max(1, Math.min(255, Math.round(normalized.brightness)));
+        }
       }
     }
 
@@ -1166,7 +1200,7 @@ class HAGenericDeviceNode {
         engineLogger.log('HA-DEVICE-SUCCESS', `${entityId} ${service}`, { payload });
       }
       const result = response.ok
-        ? { success: true, confirmAfterMs: 2500, commandToken }
+        ? { success: true, confirmAfterMs, commandToken }
         : {
             success: false,
             retryable: isRetryableHttpStatus(response.status),
@@ -1496,11 +1530,14 @@ class HAGenericDeviceNode {
           case 'Toggle':
             // Toggle on rising edge only (already detected above)
             if (risingEdge) {
-              shouldTurnOn = !this.deviceStates[entityId];
+              const freshState = await bulkStateCache.getState(entityId, { requireFresh: true });
+              const observedOn = normalizeObservedPowerState(freshState);
+              const currentOn = observedOn !== null ? observedOn : !!this.deviceStates[entityId];
+              shouldTurnOn = !currentOn;
               reason = `Toggle mode: rising edge → ${shouldTurnOn ? 'ON' : 'OFF'}`;
               this.lastTriggerReason = reason;
               engineLogger.log('HA-DECISION', reason, { entityId });
-              await this.controlDevice(entityId, shouldTurnOn, hsv);
+              await this.controlDevice(entityId, shouldTurnOn, shouldTurnOn ? hsv : null);
             } else {
               reason = `Toggle mode: no rising edge (fallingEdge=${fallingEdge}, newConnection=${newConnection})`;
               engineLogger.log('HA-DECISION', reason, { entityId });
