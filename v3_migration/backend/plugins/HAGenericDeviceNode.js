@@ -919,17 +919,19 @@
                 if (mode === "Toggle" && risingEdge) { await this.onTrigger(); needsUpdate = true; }
                 else if (mode === "Follow" && (risingEdge || fallingEdge || newConnection)) {
                     // Pass HSV input when turning on so color is included in the command
-                    await this.syncFollowState(trigger, trigger ? hsvInput : null);
-                    if (trigger && hsvInput && typeof hsvInput === 'object') {
+                    const result = await this.syncFollowState(trigger, trigger ? hsvInput : null);
+                    if (trigger && hsvInput && typeof hsvInput === 'object' && result && result.attempted > 0 && result.success) {
                         this.lastHsvInfo = JSON.stringify(hsvInput);
+                        this.clearHsvRetry();
                         sentHsvWithTurnOn = true;
                     }
                     needsUpdate = true; 
                 }
                 else if (mode === "Turn On" && risingEdge) {
-                    await this.setDevicesState(true, hsvInput);
-                    if (hsvInput && typeof hsvInput === 'object') {
+                    const result = await this.setDevicesState(true, hsvInput);
+                    if (hsvInput && typeof hsvInput === 'object' && result && result.attempted > 0 && result.success) {
                         this.lastHsvInfo = JSON.stringify(hsvInput);
+                        this.clearHsvRetry();
                         sentHsvWithTurnOn = true;
                     }
                     needsUpdate = true;

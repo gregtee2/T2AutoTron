@@ -305,6 +305,9 @@ describe('HA Generic frontend state enforcement', () => {
 
     await node.data({ trigger: [true], hsv_info: [hsv] });
 
+    // Light was already ON, so no turn-on command carried the color; it goes
+    // through processHSVInput (which records the attempt for retry purposes)
+    // and lastHsvInfo stays null until a retry succeeds.
     expect(node.lastHsvInfo).toBeNull();
     expect(node._pendingHsvInfo).toEqual(hsv);
     expect(node._hsvRetryAttempt).toBe(1);

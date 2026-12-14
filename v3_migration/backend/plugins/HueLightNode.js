@@ -328,7 +328,8 @@
                     on: true,
                     hue: Math.round(hue * 65535),
                     sat: Math.round(sat * 254),
-                    bri: Math.round(Math.max(1, Math.min(254, bri)))
+                    bri: Math.round(Math.max(1, Math.min(254, bri))),
+                    transitiontime: Math.round(this.properties.transitionTime / 100) // Hue expects 100ms units
                 };
 
                 try {
@@ -395,11 +396,12 @@
                         hue: Math.round((hsvInfo.hue <= 1 ? hsvInfo.hue : hsvInfo.hue / 360) * 65535),
                         sat: Math.round((hsvInfo.saturation <= 1 ? hsvInfo.saturation : hsvInfo.saturation / 100) * 254),
                         bri: Math.round(hsvInfo.brightness <= 1 ? hsvInfo.brightness * 254 : 
-                                        hsvInfo.brightness <= 254 ? hsvInfo.brightness : 254)
+                                        hsvInfo.brightness <= 254 ? hsvInfo.brightness : 254),
+                        transitiontime: Math.round(transitionMs / 100) // Hue expects 100ms units
                     };
                 } else {
                     // Simple on/off (v2.0 style)
-                    payload = { on: turnOn };
+                    payload = { on: turnOn, transitiontime: Math.round(transitionMs / 100) };
                 }
 
                 try {
