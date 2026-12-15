@@ -34,3 +34,43 @@ describe('All-in-One Color math', () => {
     }
   });
 });
+
+describe('Backend AllInOneColorNode RGB parity', () => {
+  const { AllInOneColorNode } = require('../src/engine/nodes/AdditionalNodes');
+
+  test('computes HSV from RGB instead of stale hueShift (Red & Green sconce regression)', () => {
+    const redNode = new AllInOneColorNode('red_test');
+    redNode.restore({
+      properties: {
+        red: 255, green: 0, blue: 0,
+        brightness: 255, transitionTime: 700,
+        hueShift: 34 // stale amber value from old schema
+      }
+    });
+    const redOut = redNode.process({}).hsv_out;
+    expect(redOut.hue).toBeCloseTo(0, 5);
+    expect(redOut.saturation).toBeCloseTo(1, 5);
+    expect(redOut.brightness).toBe(255);
+    expect(redOut.rgb).toEqual({ r: 255, g: 0, b: 0 });
+
+    const greenNode = new AllInOneColorNode('green_test');
+    greenNode.restore({
+      properties: {
+        red: 21, green: 215, blue: 21,
+        brightness: 215, transitionTime: 700,
+        hueShift: 31 // stale amber value from old schema
+      }
+    });
+    const greenOut = greenNode.process({}).hsv_out;
+    expect(greenOut.hue).toBeCloseTo(1 / 3, 5); // 120° green, NOT 31° amber
+    expect(greenOut.saturation).toBeCloseTo(194 / 215, 4);
+    expect(greenOut.brightness).toBe(215);
+    expect(greenOut.rgb).toEqual({ r: 21, g: 215, b: 21 });
+  });
+
+  test('passes through scene_hsv unchanged when connected', () => {
+    const node = new AllInOneColorNode('scene_test');
+    const scene = { hue: 0.75, saturation: 0.8, brightness: 180 };
+    expect(node.process({ scene_hsv: [scene] }).hsv_out).toEqual(scene);
+  });
+});

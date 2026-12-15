@@ -57,6 +57,12 @@ class AllInOneColorNode {
     this.id = id;
     this.type = AllInOneColorNode.type;
     this.properties = {
+      red: 128,
+      green: 128,
+      blue: 128,
+      temperature: 0,
+      tint: 0,
+      kelvin: 5500,
       hueShift: 10,
       saturation: 20,
       brightness: 128,
@@ -76,7 +82,40 @@ class AllInOneColorNode {
     if (scene) {
       return { hsv_out: scene };
     }
-    
+
+    const hasRgb =
+      typeof this.properties.red === 'number' &&
+      typeof this.properties.green === 'number' &&
+      typeof this.properties.blue === 'number';
+
+    if (hasRgb) {
+      const { hue, sat } = ColorUtils.rgbToHsv(
+        this.properties.red,
+        this.properties.green,
+        this.properties.blue
+      );
+      return {
+        hsv_out: {
+          hue,
+          saturation: sat,
+          brightness: this.properties.brightness,
+          transition: this.properties.transitionTime,
+          temperature: this.properties.temperature,
+          tint: this.properties.tint,
+          on: this.properties.brightness > 0,
+          h: hue * 360,
+          s: sat,
+          v: this.properties.brightness / 255,
+          rgb: {
+            r: this.properties.red,
+            g: this.properties.green,
+            b: this.properties.blue
+          }
+        }
+      };
+    }
+
+    // Legacy fallback for old graphs that only saved hueShift/saturation
     return {
       hsv_out: {
         hue: this.properties.hueShift / 360,
