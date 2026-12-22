@@ -1007,6 +1007,11 @@ export function Editor() {
             if (document.hidden) {
                 resetDragState();
                 if (window.resetEditorDragState) window.resetEditorDragState();
+                // Background-tab timers are throttled, so a graph load that started
+                // just before the tab went hidden can leave window.graphLoading stuck
+                // true - which blocks the App.jsx sync-on-hide backup. Clear it here
+                // so the backup push always gets the full graph.
+                window.graphLoading = false;
             }
         };
         
@@ -3471,21 +3476,45 @@ export function Editor() {
         const isHAIngress = isInIframe || window.location.pathname.includes('/api/hassio');
         
         // For HA ingress: DON'T auto-load - let user click "Load Last" button (faster)
+        // (Kept as-is: the add-on's engine keeps the graph running server-side.)
         if (isHAIngress) {
             debug('[ServerAutoLoad] Skipping - HA ingress mode, user should click Load Last');
             hasAutoLoadedFromServer.current = true; // Prevent future attempts
             return;
         }
-        
-        // For desktop/Electron: skip if localStorage has data
-        const hasLocalGraph = localStorage.getItem('saved-graph');
+
+        // For desktop/Electron: the local copy is the fast path, but only trust it
+        // if it actually contains a graph. Compare timestamps against the server's
+        // last-active copy so a discarded/reloaded tab restores the FRESHEST graph
+        // instead of landing on a blank canvas (or an older local copy).
         const isPostUpdate = sessionStorage.getItem('autoLoadAfterUpdate') === 'true';
-        
-        if (hasLocalGraph || isPostUpdate) {
+        let localGraph = null;
+        let localTimestamp = 0;
+        try {
+            const raw = localStorage.getItem('saved-graph');
+            if (raw) {
+                localGraph = JSON.parse(raw);
+                localTimestamp = localGraph.timestamp || 0;
+            }
+        } catch (e) {
+            // Corrupt localStorage copy - fall through to the server copy
+        }
+
+        // Local copy is usable: it has nodes, and (unless we just updated) no
+        // server copy is known to be newer.
+        const localIsFresh = localGraph?.nodes?.length > 0 && !isPostUpdate;
+
+        if (localIsFresh) {
             debug('[ServerAutoLoad] Skipping - desktop mode with local graph');
+            // Mark consumed so we don't re-check, but keep a way to retry if the
+            // editor was reset (hasAutoLoadedFromServer is a ref, so this is final).
+            hasAutoLoadedFromServer.current = true;
             return;
         }
-        
+
+        // No usable local copy: try the server's last-active graph. If it's also
+        // empty/missing, there is truly nothing to restore - stay blank and let
+        // the user click "Load Last".
         hasAutoLoadedFromServer.current = true;
         
         const loadFromServer = async () => {
@@ -3493,25 +3522,49 @@ export function Editor() {
                 debug('[ServerAutoLoad] Fetching last active graph from server...');
                 const response = await fetch(apiUrl('/api/engine/last-active'));
                 const data = await response.json();
-                
-                if (data.success && data.graph) {
-                    debug('[ServerAutoLoad] Found last active graph, loading...');
-                    
-                    // Store in localStorage so handleLoad can use it
-                    localStorage.setItem('saved-graph', JSON.stringify(data.graph));
-                    
-                    // Trigger the load
+
+                if (!data.success || !data.graph) {
+                    debug('[ServerAutoLoad] No last active graph on server');
+                    // Server has nothing either. If we DID parse a local copy but it
+                    // had no nodes, there is genuinely nothing to restore.
+                    return;
+                }
+
+                const serverGraph = data.graph;
+                const serverTimestamp = serverGraph.timestamp || 0;
+                const serverHasNodes = serverGraph.nodes?.length > 0;
+
+                // If the local copy is newer than the server copy, prefer local.
+                if (localGraph?.nodes?.length > 0 && localTimestamp > serverTimestamp) {
+                    debug('[ServerAutoLoad] Local copy is newer - loading local graph');
                     if (window.T2Toast) {
-                        window.T2Toast.info('Loading your last graph...', 2000);
+                        window.T2Toast.info('Restoring your graph...', 2000);
                     }
-                    
-                    // Small delay then trigger load
                     setTimeout(() => {
                         document.dispatchEvent(new CustomEvent('autoLoadGraph'));
                     }, 500);
-                } else {
-                    debug('[ServerAutoLoad] No last active graph on server');
+                    return;
                 }
+
+                if (!serverHasNodes) {
+                    debug('[ServerAutoLoad] Server graph is empty, nothing to restore');
+                    return;
+                }
+
+                debug('[ServerAutoLoad] Found last active graph, loading...');
+
+                // Store in localStorage so handleLoad can use it
+                localStorage.setItem('saved-graph', JSON.stringify(serverGraph));
+
+                // Trigger the load
+                if (window.T2Toast) {
+                    window.T2Toast.info('Loading your last graph...', 2000);
+                }
+
+                // Small delay then trigger load
+                setTimeout(() => {
+                    document.dispatchEvent(new CustomEvent('autoLoadGraph'));
+                }, 500);
             } catch (err) {
                 console.warn('[ServerAutoLoad] Failed to fetch from server:', err);
             }

@@ -23,12 +23,21 @@ const syncGraphToBackend = (event) => {
   
   if (window._t2SyncDone) return; // Prevent double-sync
   window._t2SyncDone = true;
-  
+
   console.log(`[App] Sync triggered by: ${event?.type || 'unknown'}`);
-  
+
   if (window._t2GetGraphData) {
     try {
-      const graphData = window._t2GetGraphData();
+      let graphData = window._t2GetGraphData();
+      if (!graphData && window._t2Editor && window._t2Area) {
+        // Editor exists but the serializer returned null - almost always a stale
+        // window.graphLoading flag (background-tab timers are throttled, so the
+        // flag's reset timeout can be delayed past this sync). Clear it and retry
+        // so a tab-hide sync is never silently skipped.
+        console.warn('[App] Graph serializer returned null - clearing stale graphLoading flag and retrying');
+        window.graphLoading = false;
+        graphData = window._t2GetGraphData();
+      }
       if (graphData && graphData.nodes && graphData.nodes.length > 0) {
         const jsonString = JSON.stringify(graphData);
         // Use port 3000 (backend) not 5173 (vite dev server)
