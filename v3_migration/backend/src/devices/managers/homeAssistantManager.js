@@ -6,6 +6,13 @@ const {
   normalizeObservedPowerState
 } = require('../../../../shared/logic/DeviceLogic');
 
+// HA keeps "restored" states in /api/states for entities whose integration is
+// gone (e.g. a valve platform that no longer exists). They look like devices
+// but 404 on every state/service call, so never surface them as devices.
+function isRestoredGhostState(entity) {
+  return entity?.attributes?.restored === true;
+}
+
 // Lazy-load commandTracker to avoid circular dependencies
 let commandTracker = null;
 function getCommandTracker() {
@@ -602,8 +609,8 @@ class HomeAssistantManager {
       return this.deviceCache.data;
     }
 
-    // Cache miss - generate new device list
-    const deviceList = this.devices.map(device => ({
+    // Cache miss - generate new device list (skip restored ghost states)
+    const deviceList = this.devices.filter(d => !isRestoredGhostState(d)).map(device => ({
       id: `ha_${device.entity_id}`,
       name: device.attributes.friendly_name || device.entity_id,
       type: device.entity_id.split('.')[0],
@@ -820,6 +827,7 @@ module.exports = {
   recordDeviceFailure: (entityId, error) => instance.recordDeviceFailure(entityId, error),
   getUnhealthyDevices: () => instance.getUnhealthyDevices(),
   deviceHealth: instance.deviceHealth,  // Direct access to the Map for reset
+  isRestoredGhostState,
   UNHEALTHY_RETRY_INTERVAL: instance.UNHEALTHY_RETRY_INTERVAL,
   FAILURE_THRESHOLD: instance.FAILURE_THRESHOLD,
   // Expose connection status for status requests

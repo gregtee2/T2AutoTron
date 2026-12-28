@@ -1431,9 +1431,19 @@
 
         getAllDevicesWithUniqueNames() {
             const devices = this.devices || [];
-            
+
+            // Dedupe by entity id - the same device can arrive twice (e.g. a
+            // cached friendly-name entry plus a raw entity-id entry).
+            const seenIds = new Set();
+            const dedupedDevices = devices.filter(device => {
+                const key = device.id || device.entity_id || device.name;
+                if (!key || seenIds.has(key)) return false;
+                seenIds.add(key);
+                return true;
+            });
+
             // Filter out auxiliary HA entities using shared utility (DRY)
-            const filteredDevices = devices.filter(device => {
+            const filteredDevices = dedupedDevices.filter(device => {
                 const name = (device.name || device.id || "").trim();
                 return !isAuxiliaryEntity(name);
             });

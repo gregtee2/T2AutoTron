@@ -94,6 +94,21 @@ describe('Home Assistant manager command results', () => {
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ entity_id: 'valve.zone_1' });
   });
 
+  test('restored ghost states are detected (leftover states for removed entities)', () => {
+    expect(manager.isRestoredGhostState({
+      entity_id: 'valve.ghost_zone', state: 'unavailable',
+      attributes: { restored: true, supported_features: 3 }
+    })).toBe(true);
+    expect(manager.isRestoredGhostState({
+      entity_id: 'switch.rain_bird_sprinkler_1', state: 'off',
+      attributes: { friendly_name: 'Sprinkler 1' }
+    })).toBe(false);
+    expect(manager.isRestoredGhostState({
+      entity_id: 'light.lamp', state: 'on', attributes: {}
+    })).toBe(false);
+    expect(manager.isRestoredGhostState(null)).toBe(false);
+  });
+
   test('unavailable state remains unknown rather than OFF', async () => {
     fetch.mockResolvedValue({
       ok: true,
