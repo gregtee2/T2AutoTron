@@ -998,8 +998,8 @@
         }
 
         setupControls() {
-            // Filter options: All, Light, Switch (includes HA switches and Kasa plugs/wall switches)
-            this.addControl("filter", new DropdownControl("Filter Devices", ["All", "Light", "Switch", "Plug"], "All", (v) => { this.properties.filterType = v; this.updateDeviceSelectorOptions(); this.triggerUpdate(); }));
+            // Filter options: All, Light, Switch (includes HA switches and Kasa plugs/wall switches), Valve (e.g. RainBird zones)
+            this.addControl("filter", new DropdownControl("Filter Devices", ["All", "Light", "Switch", "Plug", "Valve"], "All", (v) => { this.properties.filterType = v; this.updateDeviceSelectorOptions(); this.triggerUpdate(); }));
             this.addControl("trigger_mode", new DropdownControl("Input Mode", ["Toggle", "Follow", "Turn On", "Turn Off"], "Follow", (v) => { this.properties.triggerMode = v; }));
             this.addControl("add_device", new ButtonControl("➕ Add Device", () => this.onAddDevice()));
             this.addControl("remove_device", new ButtonControl("➖ Remove Device", () => this.onRemoveDevice()));

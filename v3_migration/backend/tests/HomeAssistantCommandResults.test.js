@@ -81,6 +81,19 @@ describe('Home Assistant manager command results', () => {
     });
   });
 
+  test('valve on uses open_valve and off uses close_valve (not turn_on/turn_off)', async () => {
+    fetch.mockResolvedValue({ ok: true, text: async () => '' });
+
+    const opened = await manager.updateState('ha_valve.zone_1', { on: true });
+    const closed = await manager.updateState('ha_valve.zone_1', { on: false });
+
+    expect(opened.success).toBe(true);
+    expect(closed.success).toBe(true);
+    expect(fetch.mock.calls[0][0]).toBe('http://ha.test:8123/api/services/valve/open_valve');
+    expect(fetch.mock.calls[1][0]).toBe('http://ha.test:8123/api/services/valve/close_valve');
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ entity_id: 'valve.zone_1' });
+  });
+
   test('unavailable state remains unknown rather than OFF', async () => {
     fetch.mockResolvedValue({
       ok: true,

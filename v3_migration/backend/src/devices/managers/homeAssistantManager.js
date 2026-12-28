@@ -137,7 +137,7 @@ class HomeAssistantManager {
       const states = await response.json();
       this.devices = states.filter(s => {
         const domain = s.entity_id.split('.')[0];
-        return ['light', 'switch', 'sensor', 'binary_sensor', 'media_player', 'fan', 'cover', 'weather', 'device_tracker', 'person', 'lock', 'climate', 'vacuum', 'camera'].includes(domain);
+        return ['light', 'switch', 'sensor', 'binary_sensor', 'media_player', 'fan', 'cover', 'weather', 'device_tracker', 'person', 'lock', 'climate', 'vacuum', 'camera', 'valve'].includes(domain);
       });
 
       this.isConnected = true;
@@ -196,7 +196,7 @@ class HomeAssistantManager {
               const context = msg.event.data.context; // HA's context: user_id, parent_id, id
               if (!entity) return;
               const domain = entity.entity_id.split('.')[0];
-              if (!['light', 'switch', 'sensor', 'binary_sensor', 'media_player', 'fan', 'cover', 'weather', 'device_tracker', 'person', 'lock', 'climate', 'vacuum', 'camera'].includes(domain)) return;
+              if (!['light', 'switch', 'sensor', 'binary_sensor', 'media_player', 'fan', 'cover', 'weather', 'device_tracker', 'person', 'lock', 'climate', 'vacuum', 'camera', 'valve'].includes(domain)) return;
 
               // Track state change origin for debugging
               const tracker = getCommandTracker();
@@ -443,6 +443,9 @@ class HomeAssistantManager {
         } else {
           action = 'close_cover';
         }
+      } else if (entityType === 'valve') {
+        // Valves use open/closed, not on/off (e.g. RainBird irrigation zones)
+        action = on === true ? 'open_valve' : 'close_valve';
       } else if (entityType === 'media_player') {
         if (update.volume_level !== undefined) {
           action = 'volume_set';

@@ -1126,7 +1126,10 @@ class HAGenericDeviceNode {
 
     // Determine domain from entity_id
     const domain = entityId.split('.')[0] || 'light';
-    const service = turnOn ? 'turn_on' : 'turn_off';
+    // Valves (e.g. RainBird zones) use open/closed, not on/off
+    const service = domain === 'valve'
+      ? (turnOn ? 'open_valve' : 'close_valve')
+      : (turnOn ? 'turn_on' : 'turn_off');
     const url = `${config.host}/api/services/${domain}/${service}`;
     
     const payload = {

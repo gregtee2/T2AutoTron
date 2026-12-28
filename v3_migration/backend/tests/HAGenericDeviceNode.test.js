@@ -445,6 +445,23 @@ describe('HAGenericDeviceNode HSV safety', () => {
     expect(JSON.parse(serviceCall[1].body).transition).toBe(0);
   });
 
+  test('backend engine sends open_valve/close_valve for valve entities, not turn_on/turn_off', async () => {
+    const node = registry.create('HAGenericDeviceNode');
+    node.id = 'node_valve';
+    require('../src/engine/BackendEngine').frontendActive = false;
+    global.fetch
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: true });
+
+    await node.controlDevice('valve.zone_1', true, null, { trackCommand: false });
+    await node.controlDevice('valve.zone_1', false, null, { trackCommand: false });
+
+    const urls = global.fetch.mock.calls.map(([url]) => url);
+    expect(urls).toContain('http://ha.local:8123/api/services/valve/open_valve');
+    expect(urls).toContain('http://ha.local:8123/api/services/valve/close_valve');
+    expect(urls.some(u => u.includes('/valve/turn_on') || u.includes('/valve/turn_off'))).toBe(false);
+  });
+
   test('backend preserves brightness=1 (not 255) and supports color_temp_kelvin without NaN hs_color', async () => {
     const node = registry.create('HAGenericDeviceNode');
     node.id = 'node_hsv_norm';
