@@ -1,3 +1,9 @@
+## [2.1.281] - 2026-12-29
+### Added
+- **Station weather history:** Save Ambient Weather readings as daily NDJSON files with persisted hourly/daily summaries, historical backfill, a history API, live socket updates, and a uPlot viewer in the 5-Day Forecast panel. Open-Meteo data is marked as fallback.
+- **Weather history reliability:** Serialize writes and deduplicate by timestamp; correctly aggregate rain data, protect/cap backfill requests, and stop startup backfill when history is current.
+- **Weather history viewer:** Full-screen chart modal with synchronized zoom, live mode, crosshair, rain forecast overlay, wind direction arrows, and responsive charts.
+
 ## [2.1.280] - 2026-12-28
 ### Fixed
 - Forecast Logic: fixed stale socket listener closures, daily/hourly clobbering, shared `hourly-rain-update` crosstalk, `hourlyDayOffset` window start, and `1%` -> `100%` percentage scaling in both layers; removed unused imports in `ForecastNodes.js`.

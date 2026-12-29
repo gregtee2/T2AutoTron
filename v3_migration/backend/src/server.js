@@ -113,7 +113,7 @@ const { connectMongoDB } = require('./config/database');
 const logger = require('./logging/logger');
 const DeviceService = require('./devices/services/deviceService');
 const { setupNotifications } = require('./notifications/notificationService');
-const { fetchWeatherData } = require('./weather/weatherService');
+const { fetchWeatherData, initWeatherHistory, setHistoryPointHandler } = require('./weather/weatherService');
 const { fetchForecastData, fetchHourlyRainForecast } = require('./weather/forecastService');
 const { normalizeState } = require('./utils/normalizeState');
 const { loadManagers, loadRoutes } = require('./devices/pluginLoader');
@@ -1263,6 +1263,10 @@ app.use('/api/media', createMediaRoutes(io));
 const agentRoutes = require('./api/routes/agentRoutes');
 app.use('/api/agent', agentRoutes);
 
+// Weather history (station history viewer)
+const weatherHistoryRoutes = require('./api/routes/weatherHistoryRoutes');
+app.use('/api/weather-history', weatherHistoryRoutes);
+
 // Initialize DeviceService
 debug('Initializing DeviceService...');
 async function initializeDeviceService() {
@@ -1312,6 +1316,13 @@ async function initializeModules(deviceService) {
     console.error('Failed to initialize devices:', error.message);
     logger.log(`Failed to initialize devices: ${error.message}`, 'error', false, 'devices:init:error', { stack: error.stack });
   }
+
+  // Weather history: backfill gaps from Ambient, then poll every 5 minutes
+  // and push each new reading to browsers over socket.io.
+  setHistoryPointHandler((reading) => {
+    if (reading) io.emit('weather-history-point', reading);
+  });
+  initWeatherHistory().catch((err) => console.error('Weather history init failed:', err.message));
 
   debug('Fetching initial weather data...');
   const initialWeather = await fetchWeatherData(true);

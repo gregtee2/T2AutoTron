@@ -3,6 +3,7 @@ import { socket } from '../socket';
 import { apiUrl } from '../utils/apiBase';
 import { authFetch } from '../auth/authClient';
 import './ForecastPanel.css';
+import { WeatherHistoryViewer } from './WeatherHistoryViewer';
 
 function normalizeTemperatureUnit(unit) {
     return String(unit || '').toLowerCase().includes('c') ? 'C' : 'F';
@@ -33,6 +34,8 @@ export function ForecastPanel({ dockSlotRef }) {
     const [sensorConfig, setSensorConfig] = useState(null); // Configured HA sensors for forecast
     const [hourlyRainData, setHourlyRainData] = useState(null); // Hourly rain forecast for selected day
     const [loadingRain, setLoadingRain] = useState(false);
+    const [showHistory, setShowHistory] = useState(false);
+    const [miniHistory, setMiniHistory] = useState([]); // Last 24h: rain + pressure
     const resizeRef = useRef(null);
 
     // Fetch sensor config from settings on mount
@@ -223,6 +226,31 @@ export function ForecastPanel({ dockSlotRef }) {
             socket.off('device-state-update', onDeviceStateUpdate);
         };
     }, [sensorConfig]); // Re-run when sensor config loads
+
+    // Load last 24h of rain + pressure for the Station history mini card
+    useEffect(() => {
+        let cancelled = false;
+        const loadMini = async () => {
+            try {
+                const params = new URLSearchParams({
+                    start: String(Date.now() - 24 * 60 * 60 * 1000),
+                    end: String(Date.now()),
+                    fields: 'hourlyrainin,baromrelin',
+                    maxPoints: '1000'
+                });
+                const res = await authFetch(apiUrl(`/api/weather-history?${params}`));
+                if (res.ok && !cancelled) {
+                    const data = await res.json();
+                    setMiniHistory(Array.isArray(data.points) ? data.points : []);
+                }
+            } catch (err) {
+                console.warn('Could not load station history mini card:', err);
+            }
+        };
+        loadMini();
+        const timer = setInterval(loadMini, 5 * 60 * 1000);
+        return () => { cancelled = true; clearInterval(timer); };
+    }, []);
 
     // Fetch hourly rain data when a day is selected
     useEffect(() => {
@@ -558,6 +586,49 @@ export function ForecastPanel({ dockSlotRef }) {
         });
     };
 
+    const renderMiniSparkline = (field, color) => {
+        const values = miniHistory
+            .map((p) => (typeof p[field] === 'number' ? p[field] : (typeof p[field]?.avg === 'number' ? p[field].avg : null)))
+            .filter((v) => v !== null && Number.isFinite(v));
+        if (values.length < 2) return null;
+        const w = 220, h = 28;
+        const min = Math.min(...values), max = Math.max(...values);
+        const span = max - min || 1;
+        const pts = values.map((v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${(h - 3 - ((v - min) / span) * (h - 6)).toFixed(1)}`).join(' ');
+        return (
+            <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+                <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5" />
+            </svg>
+        );
+    };
+
+    const renderStationHistoryCard = () => {
+        const lastRain = [...miniHistory].reverse().find((p) => typeof p.hourlyrainin === 'number');
+        const lastPressure = [...miniHistory].reverse().find((p) => typeof p.baromrelin === 'number');
+        return (
+            <div className="station-history-card" onClick={() => setShowHistory(true)} title="Open station history">
+                <div className="station-history-title">
+                    <span>📈 Station history</span>
+                    <span>Last 24h · Open →</span>
+                </div>
+                {miniHistory.length >= 2 ? (
+                    <div className="station-history-mini">
+                        <div className="station-history-mini-row">
+                            <span className="label">Rain {lastRain ? `${lastRain.hourlyrainin.toFixed(2)}"/hr` : ''}</span>
+                            {renderMiniSparkline('hourlyrainin', '#4facfe')}
+                        </div>
+                        <div className="station-history-mini-row">
+                            <span className="label">Pressure {lastPressure ? `${lastPressure.baromrelin.toFixed(2)} inHg` : ''}</span>
+                            {renderMiniSparkline('baromrelin', '#b388ff')}
+                        </div>
+                    </div>
+                ) : (
+                    <div className="station-history-empty">No history yet — readings save every 5 minutes.</div>
+                )}
+            </div>
+        );
+    };
+
     const handleResizeMouseDown = (e) => {
         e.preventDefault();
         const startX = e.clientX;
@@ -621,8 +692,10 @@ export function ForecastPanel({ dockSlotRef }) {
             {expanded && (
                 <div className="forecast-panel-content">
                     {renderForecast()}
+                    {renderStationHistoryCard()}
                 </div>
             )}
+            {showHistory && <WeatherHistoryViewer onClose={() => setShowHistory(false)} />}
 
             {/* Optional slot for merging the Control Panel into this right-side panel */}
             <div className="forecast-dock-slot" ref={dockSlotRef} />
