@@ -121,6 +121,8 @@ export function Editor() {
     // Sub-graph navigation stack: [{nodeId, name, graphData: {nodes, connections}}]
     // When entering a sub-graph, we push the current main graph state and load the sub-graph's internal nodes
     const [subGraphStack, setSubGraphStack] = useState([]);
+    const subGraphStackRef = useRef([]);
+    const subGraphTransitionRef = useRef(false);
     const mainGraphDataRef = useRef(null);  // Stores the main graph when we enter a sub-graph
     
     // Node search state (Ctrl+F)
@@ -2779,16 +2781,31 @@ export function Editor() {
     // =========================================================================
     useEffect(() => {
         if (!editorInstance || !areaInstance) return;
-        
-        // Helper to serialize current graph state
+
+        const clonePlain = (value) => {
+            if (!value || typeof value !== 'object') return value;
+            try {
+                return JSON.parse(JSON.stringify(value));
+            } catch {
+                return Array.isArray(value) ? [...value] : { ...value };
+            }
+        };
+
+        // Helper to serialize current graph state (matches handleSave/handleExport)
         const serializeCurrentGraph = () => {
             const nodes = editorInstance.getNodes().map(n => {
                 const view = areaInstance.nodeViews.get(n.id);
+                const serializedNode = typeof n.toJSON === 'function' ? n.toJSON() : {};
+                const props = n.properties ? clonePlain(n.properties) : {};
+                if (serializedNode && typeof serializedNode === 'object') {
+                    serializedNode.properties = props;
+                }
                 return {
                     id: n.id,
                     name: n.constructor.name,
                     label: n.label,
-                    properties: n.properties ? { ...n.properties } : {},
+                    properties: props,
+                    data: serializedNode,
                     position: view ? [view.position.x, view.position.y] : [0, 0]
                 };
             });
@@ -2801,216 +2818,319 @@ export function Editor() {
             }));
             return { nodes, connections };
         };
-        
-        // Helper to load a graph (similar to handleLoad but without file I/O)
+
+        // Helper to load a graph safely without triggering backdrop drags,
+        // mid-load processing, or leaving duplicate/stale nodes behind.
         const loadGraphData = async (graphData, centerView = true) => {
-            // Clear existing
-            const connections = editorInstance.getConnections();
-            const nodes = editorInstance.getNodes();
-            for (const conn of connections) {
-                await editorInstance.removeConnection(conn.id);
-            }
-            for (const node of nodes) {
-                await editorInstance.removeNode(node.id);
-            }
-            
-            // Add nodes
-            for (const nodeData of graphData.nodes) {
-                const def = nodeRegistry.getByLabel(nodeData.label);
-                if (!def) {
-                    console.warn('[SubGraph] Unknown node type:', nodeData.label);
-                    continue;
-                }
-                
-                const node = def.factory(() => {
-                    if (areaInstance) areaInstance.update("node", nodeData.id);
-                    if (window._t2Process) window._t2Process();
-                });
-                
-                node.id = nodeData.id;
-                if (nodeData.properties && typeof node.restore === 'function') {
-                    node.restore({ properties: nodeData.properties });
-                } else if (nodeData.properties) {
-                    Object.assign(node.properties || {}, nodeData.properties);
-                }
-                
-                await editorInstance.addNode(node);
-                
-                // Position the node - handle both [x,y] array and {x,y} object formats
-                const pos = nodeData.position;
-                const x = Array.isArray(pos) ? pos[0] : (pos?.x || 0);
-                const y = Array.isArray(pos) ? pos[1] : (pos?.y || 0);
-                await areaInstance.translate(node.id, { x, y });
-            }
-            
-            // Add connections
-            for (const connData of graphData.connections) {
-                const sourceNode = editorInstance.getNode(connData.source);
-                const targetNode = editorInstance.getNode(connData.target);
-                if (!sourceNode || !targetNode) continue;
-                
-                const sourceSocket = sourceNode.outputs?.[connData.sourceOutput];
-                const targetSocket = targetNode.inputs?.[connData.targetInput];
-                if (!sourceSocket || !targetSocket) continue;
-                
-                const conn = new (window.Rete.ClassicPreset.Connection)(
-                    sourceNode, connData.sourceOutput,
-                    targetNode, connData.targetInput
-                );
-                conn.id = connData.id;
-                await editorInstance.addConnection(conn);
-            }
-            
-            // Center view on the loaded nodes
-            if (centerView && areaInstance?.area) {
-                setTimeout(() => {
+            programmaticMoveRef.current = true;
+            loadingRef.current = true;
+            window.graphLoading = true;
+
+            try {
+                clearWireSignals();
+
+                // Clear existing connections and nodes
+                const connections = editorInstance.getConnections();
+                for (const conn of connections) {
                     try {
-                        AreaExtensions.zoomAt(areaInstance, editorInstance.getNodes());
+                        await editorInstance.removeConnection(conn.id);
                     } catch (e) {
-                        console.warn('[SubGraph] zoomAt failed:', e);
+                        console.warn('[SubGraph] Failed to remove connection:', conn.id, e);
                     }
-                }, 100);
+                }
+                const nodes = editorInstance.getNodes();
+                for (const node of nodes) {
+                    try {
+                        await editorInstance.removeNode(node.id);
+                    } catch (e) {
+                        console.warn('[SubGraph] Failed to remove node:', node.id, e);
+                    }
+                }
+
+                // Verify canvas is completely empty before adding target nodes
+                const leftovers = editorInstance.getNodes();
+                if (leftovers.length > 0) {
+                    console.warn('[SubGraph] Leftover nodes after clear, forcing removal:', leftovers.length);
+                    for (const node of leftovers) {
+                        try {
+                            await editorInstance.removeNode(node.id);
+                        } catch (e) {
+                            console.error('[SubGraph] Force remove failed:', node.id, e);
+                        }
+                    }
+                }
+
+                // Deduplicate target nodes by id before adding
+                const seenIds = new Set();
+                for (const nodeData of (graphData.nodes || [])) {
+                    if (!nodeData || !nodeData.id || seenIds.has(nodeData.id)) continue;
+                    seenIds.add(nodeData.id);
+
+                    const def = nodeRegistry.getByLabel(nodeData.label);
+                    if (!def) {
+                        console.warn('[SubGraph] Unknown node type:', nodeData.label);
+                        continue;
+                    }
+
+                    const node = def.factory(() => {
+                        if (loadingRef.current || window.graphLoading) {
+                            if (areaInstance) areaInstance.update("node", nodeData.id);
+                            return;
+                        }
+                        if (areaInstance) areaInstance.update("node", nodeData.id);
+                        if (window._t2Process) window._t2Process();
+                    });
+
+                    node.id = nodeData.id;
+                    if (typeof node.restore === 'function') {
+                        if (nodeData.data && typeof nodeData.data === 'object') {
+                            node.restore(clonePlain(nodeData.data));
+                        } else if (nodeData.properties) {
+                            node.restore({ properties: clonePlain(nodeData.properties) });
+                        }
+                    } else if (nodeData.properties) {
+                        Object.assign(node.properties || {}, clonePlain(nodeData.properties));
+                    }
+
+                    await editorInstance.addNode(node);
+
+                    // Position the node - handle both [x,y] array and {x,y} object formats
+                    const pos = nodeData.position;
+                    const x = Array.isArray(pos) ? pos[0] : (pos?.x || 0);
+                    const y = Array.isArray(pos) ? pos[1] : (pos?.y || 0);
+                    await areaInstance.translate(node.id, { x, y });
+                }
+
+                // Add connections
+                const seenConnIds = new Set();
+                for (const connData of (graphData.connections || [])) {
+                    if (!connData || (connData.id && seenConnIds.has(connData.id))) continue;
+                    if (connData.id) seenConnIds.add(connData.id);
+
+                    const sourceNode = editorInstance.getNode(connData.source);
+                    const targetNode = editorInstance.getNode(connData.target);
+                    if (!sourceNode || !targetNode) continue;
+
+                    const sourceSocket = sourceNode.outputs?.[connData.sourceOutput];
+                    const targetSocket = targetNode.inputs?.[connData.targetInput];
+                    if (!sourceSocket || !targetSocket) continue;
+
+                    try {
+                        const conn = new (window.Rete.ClassicPreset.Connection)(
+                            sourceNode, connData.sourceOutput,
+                            targetNode, connData.targetInput
+                        );
+                        conn.id = connData.id;
+                        await editorInstance.addConnection(conn);
+                    } catch (e) {
+                        console.warn('[SubGraph] Failed to restore connection:', connData.id, e);
+                    }
+                }
+
+                areaInstance?.updateBackdropCaptures?.();
+                window.dispatchEvent(new CustomEvent('t2-backdrops-changed'));
+
+                // Center view on the loaded nodes
+                if (centerView && areaInstance?.area) {
+                    setTimeout(() => {
+                        try {
+                            const loadedNodes = editorInstance.getNodes();
+                            if (loadedNodes.length > 0) {
+                                AreaExtensions.zoomAt(areaInstance, loadedNodes);
+                            }
+                        } catch (e) {
+                            console.warn('[SubGraph] zoomAt failed:', e);
+                        }
+                    }, 100);
+                }
+            } finally {
+                programmaticMoveRef.current = false;
+                loadingRef.current = false;
+                window.graphLoading = false;
             }
         };
-        
+
         // Enter a sub-graph (called when double-clicking a SubGraphNode)
         window.enterSubGraph = async (nodeId, properties) => {
+            if (subGraphTransitionRef.current) {
+                console.log('[SubGraph] Transition already in progress, ignoring enterSubGraph');
+                return;
+            }
             console.log('[SubGraph] Entering sub-graph:', nodeId, properties?.name);
-            
+
             if (!properties?.internalNodes || properties.internalNodes.length === 0) {
                 if (window.T2Toast) {
                     window.T2Toast.info('This sub-graph is empty');
                 }
                 return;
             }
-            
-            // Save current graph state before entering
-            const currentGraph = serializeCurrentGraph();
-            
-            // If this is the first level (entering from main graph), save main graph reference
-            if (subGraphStack.length === 0) {
-                mainGraphDataRef.current = currentGraph;
-            }
-            
-            // Push to navigation stack
-            setSubGraphStack(prev => [...prev, {
-                nodeId,
-                name: properties.name || 'Sub-Graph',
-                graphData: currentGraph  // Save parent graph state
-            }]);
-            
-            // Load the sub-graph's internal nodes
-            const internalGraph = {
-                nodes: properties.internalNodes || [],
-                connections: properties.internalConnections || []
-            };
-            
-            await loadGraphData(internalGraph);
-            
-            if (window.T2Toast) {
-                window.T2Toast.success(`Entered: ${properties.name || 'Sub-Graph'}`);
+
+            subGraphTransitionRef.current = true;
+            try {
+                // Save current graph state before entering
+                const currentGraph = serializeCurrentGraph();
+
+                // If this is the first level (entering from main graph), save main graph reference
+                if (subGraphStackRef.current.length === 0) {
+                    mainGraphDataRef.current = currentGraph;
+                }
+
+                const nextStack = [...subGraphStackRef.current, {
+                    nodeId,
+                    name: properties.name || 'Sub-Graph',
+                    graphData: currentGraph  // Save parent graph state
+                }];
+
+                // Load the sub-graph's internal nodes
+                const internalGraph = {
+                    nodes: clonePlain(properties.internalNodes || []),
+                    connections: clonePlain(properties.internalConnections || [])
+                };
+
+                await loadGraphData(internalGraph);
+
+                subGraphStackRef.current = nextStack;
+                setSubGraphStack(nextStack);
+
+                if (window.T2Toast) {
+                    window.T2Toast.success(`Entered: ${properties.name || 'Sub-Graph'}`);
+                }
+            } catch (err) {
+                console.error('[SubGraph] Failed to enter sub-graph:', err);
+            } finally {
+                subGraphTransitionRef.current = false;
             }
         };
-        
+
         // Exit current sub-graph (go back to parent)
         window.exitSubGraph = async () => {
-            if (subGraphStack.length === 0) {
+            if (subGraphTransitionRef.current) {
+                console.log('[SubGraph] Transition already in progress, ignoring exitSubGraph');
+                return;
+            }
+            if (subGraphStackRef.current.length === 0) {
                 console.warn('[SubGraph] Already at top level');
                 return;
             }
-            
-            // Get current sub-graph's state (to save changes back to the SubGraphNode)
-            const currentInternalGraph = serializeCurrentGraph();
-            
-            // Scan for SubGraph Input/Output nodes to build exposed ports
-            const exposedInputs = [];
-            const exposedOutputs = [];
-            
-            currentInternalGraph.nodes.forEach((nodeData, idx) => {
-                if (nodeData.label === 'SubGraph Input') {
-                    exposedInputs.push({
-                        key: `in_${idx}`,
-                        label: nodeData.properties?.portName || 'input',
-                        type: nodeData.properties?.portType || 'any',
-                        internalNodeId: nodeData.id,
-                        internalPort: 'value'
-                    });
-                } else if (nodeData.label === 'SubGraph Output') {
-                    exposedOutputs.push({
-                        key: `out_${idx}`,
-                        label: nodeData.properties?.portName || 'output',
-                        type: nodeData.properties?.portType || 'any',
-                        internalNodeId: nodeData.id,
-                        internalPort: 'value'
-                    });
-                }
-            });
-            
-            console.log('[SubGraph] Detected exposed ports:', { 
-                inputs: exposedInputs.length, 
-                outputs: exposedOutputs.length 
-            });
-            
-            // Pop from stack
-            const stack = [...subGraphStack];
-            const exiting = stack.pop();
-            setSubGraphStack(stack);
-            
-            // Find the SubGraphNode in the parent and update its internal graph
-            // This saves any edits made while inside the sub-graph
-            const parentGraph = exiting.graphData;
-            const subGraphNodeData = parentGraph.nodes.find(n => n.id === exiting.nodeId);
-            if (subGraphNodeData && subGraphNodeData.properties) {
-                subGraphNodeData.properties.internalNodes = currentInternalGraph.nodes;
-                subGraphNodeData.properties.internalConnections = currentInternalGraph.connections;
-                subGraphNodeData.properties.exposedInputs = exposedInputs;
-                subGraphNodeData.properties.exposedOutputs = exposedOutputs;
-            }
-            
-            // Load the parent graph
-            await loadGraphData(parentGraph);
-            
-            // After loading, find the SubGraphNode and rebuild its sockets
-            setTimeout(() => {
-                const subGraphNode = editorInstance?.getNode(exiting.nodeId);
-                if (subGraphNode && typeof subGraphNode.rebuildSockets === 'function') {
-                    subGraphNode.rebuildSockets();
-                    if (areaInstance) {
-                        areaInstance.update('node', exiting.nodeId);
+
+            subGraphTransitionRef.current = true;
+            try {
+                // Get current sub-graph's state (to save changes back to the SubGraphNode)
+                const currentInternalGraph = serializeCurrentGraph();
+
+                // Scan for explicit SubGraph Input/Output port nodes
+                const exposedInputs = [];
+                const exposedOutputs = [];
+
+                currentInternalGraph.nodes.forEach((nodeData, idx) => {
+                    if (nodeData.label === 'SubGraph Input') {
+                        exposedInputs.push({
+                            key: `in_${idx}`,
+                            label: nodeData.properties?.portName || 'input',
+                            type: nodeData.properties?.portType || 'any',
+                            internalNodeId: nodeData.id,
+                            internalPort: 'value'
+                        });
+                    } else if (nodeData.label === 'SubGraph Output') {
+                        exposedOutputs.push({
+                            key: `out_${idx}`,
+                            label: nodeData.properties?.portName || 'output',
+                            type: nodeData.properties?.portType || 'any',
+                            internalNodeId: nodeData.id,
+                            internalPort: 'value'
+                        });
                     }
-                    console.log('[SubGraph] Rebuilt sockets on parent node');
+                });
+
+                // Pop from stack
+                const stack = [...subGraphStackRef.current];
+                const exiting = stack.pop();
+
+                // Find the SubGraphNode in the parent and update its internal graph
+                // Preserve existing boundary-mapped exposed ports if no explicit port nodes exist
+                const parentGraph = exiting.graphData;
+                const subGraphNodeData = parentGraph.nodes.find(n => n.id === exiting.nodeId);
+                if (subGraphNodeData && subGraphNodeData.properties) {
+                    subGraphNodeData.properties.internalNodes = currentInternalGraph.nodes;
+                    subGraphNodeData.properties.internalConnections = currentInternalGraph.connections;
+                    if (exposedInputs.length > 0 || exposedOutputs.length > 0) {
+                        subGraphNodeData.properties.exposedInputs = exposedInputs;
+                        subGraphNodeData.properties.exposedOutputs = exposedOutputs;
+                    }
+                    if (subGraphNodeData.data && typeof subGraphNodeData.data === 'object') {
+                        subGraphNodeData.data.properties = subGraphNodeData.properties;
+                    }
                 }
-            }, 200);
-            
-            if (window.T2Toast) {
-                window.T2Toast.info(`Returned to parent graph`);
+
+                // Load the parent graph
+                await loadGraphData(parentGraph);
+
+                subGraphStackRef.current = stack;
+                setSubGraphStack(stack);
+                if (stack.length === 0) {
+                    mainGraphDataRef.current = null;
+                }
+
+                // After loading, find the SubGraphNode and rebuild its sockets
+                setTimeout(() => {
+                    const subGraphNode = editorInstance?.getNode(exiting.nodeId);
+                    if (subGraphNode && typeof subGraphNode.rebuildSockets === 'function') {
+                        subGraphNode.rebuildSockets();
+                        if (areaInstance) {
+                            areaInstance.update('node', exiting.nodeId);
+                        }
+                    }
+                }, 200);
+
+                if (window.T2Toast) {
+                    window.T2Toast.info('Returned to parent graph');
+                }
+            } catch (err) {
+                console.error('[SubGraph] Failed to exit sub-graph:', err);
+            } finally {
+                subGraphTransitionRef.current = false;
             }
         };
-        
+
         // Exit all the way to main graph
         window.exitToMainGraph = async () => {
-            if (subGraphStack.length === 0) return;
-            
-            // TODO: Save changes at each level
-            // For now, just restore the main graph
-            if (mainGraphDataRef.current) {
-                await loadGraphData(mainGraphDataRef.current);
+            if (subGraphTransitionRef.current) {
+                console.log('[SubGraph] Transition already in progress, ignoring exitToMainGraph');
+                return;
             }
-            
-            setSubGraphStack([]);
-            mainGraphDataRef.current = null;
-            
-            if (window.T2Toast) {
-                window.T2Toast.info('Returned to main graph');
+            if (subGraphStackRef.current.length === 0) return;
+
+            // If only 1 level deep, delegate to exitSubGraph so edits are saved back
+            if (subGraphStackRef.current.length === 1) {
+                return window.exitSubGraph();
+            }
+
+            subGraphTransitionRef.current = true;
+            try {
+                if (mainGraphDataRef.current) {
+                    await loadGraphData(mainGraphDataRef.current);
+                }
+
+                subGraphStackRef.current = [];
+                setSubGraphStack([]);
+                mainGraphDataRef.current = null;
+
+                if (window.T2Toast) {
+                    window.T2Toast.info('Returned to main graph');
+                }
+            } catch (err) {
+                console.error('[SubGraph] Failed to exit to main graph:', err);
+            } finally {
+                subGraphTransitionRef.current = false;
             }
         };
-        
+
         return () => {
             delete window.enterSubGraph;
             delete window.exitSubGraph;
             delete window.exitToMainGraph;
         };
-    }, [editorInstance, areaInstance, subGraphStack]);
+    }, [editorInstance, areaInstance]);
 
     // =========================================================================
     // Convert selected nodes to a Sub-Graph
@@ -3385,8 +3505,8 @@ export function Editor() {
         if (!editorInstance || !areaInstance) return;
         
         const autoSave = async () => {
-            // Don't auto-save during loading
-            if (window.graphLoading || loadingRef.current) return;
+            // Don't auto-save during loading or while viewing inside a sub-graph
+            if (window.graphLoading || loadingRef.current || subGraphStackRef.current.length > 0) return;
             
             if (hasUnsavedChanges) {
                 try {

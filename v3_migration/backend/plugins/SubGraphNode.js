@@ -356,6 +356,10 @@
                         e.stopPropagation();
                         handleDoubleClick(e);
                     },
+                    onDoubleClick: (e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                    },
                     onPointerDown: (e) => e.stopPropagation(),
                     style: {
                         marginTop: '6px',

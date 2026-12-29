@@ -1,3 +1,7 @@
+## [2.1.283] - 2026-12-29
+### Fixed
+- **Sub-Graph enter/exit navigation:** Added a transition lock (`subGraphTransitionRef`) and stopped double-click bubbling on the `▶ Enter Sub-Graph` button to prevent concurrent graph transitions; guarded `loadGraphData` with `programmaticMoveRef`/`loadingRef`/`window.graphLoading` so Backdrop (Group) nodes restore cleanly without blocking locked groups or dragging other nodes; verified empty canvas and deduplicated node/connection IDs before restoring; preserved boundary-mapped exposed ports on exit; refreshed backdrop captures and group navigation; and paused auto-save while inside a Sub-Graph so it cannot overwrite the main graph.
+
 ## [2.1.282] - 2026-12-29
 ### Fixed
 - **Weather history on HA Add-on (Ingress):** Made `apiUrl()` idempotent and removed redundant `apiUrl()` calls inside `authFetch()` in `WeatherHistoryViewer.jsx` and `ForecastPanel.jsx` so requests under `/api/hassio_ingress/<token>` are no longer double-prefixed (fixes 404 in the Station History viewer on the HA add-on).
