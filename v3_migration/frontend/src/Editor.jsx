@@ -2134,6 +2134,150 @@ export function Editor() {
     useEffect(() => {
         if (!editorInstance || !areaInstance || !selectorInstance) return;
 
+        // Paste a node group at an absolute canvas position. Only
+        // connections inside the group are restored, so the pasted
+        // nodes arrive as a disconnected island the user can inspect.
+        // Used by Ctrl+V (mouse position) and by Insert Clip (offset
+        // from the current graph's bounding box).
+        const pasteNodeGroup = async (data, pasteX, pasteY) => {
+        const editor = editorRef.current;
+        const area = areaRef.current;
+        const selector = selectorRef.current;
+        if (!editor || !area) return {};
+            const idMap = {}; // Old ID -> New ID
+
+            // Find the bounding box of the group to anchor it at paste location
+            let minX = Infinity, minY = Infinity;
+            for (const nodeData of data.nodes) {
+                minX = Math.min(minX, nodeData.position.x);
+                minY = Math.min(minY, nodeData.position.y);
+            }
+
+            // Deselect current selection
+            if (selector && selector.entities) {
+                Array.from(selector.entities).forEach(entity => selector.remove(entity));
+            }
+
+            programmaticMoveRef.current = true;
+            try {
+                for (const nodeData of data.nodes) {
+                    let node;
+                    const def = nodeRegistry.getByLabel(nodeData.label);
+
+                    if (def) {
+                        const updateCallback = () => {
+                            if (area) area.update("node", node.id);
+                            if (engineInstance && editor) {
+                                engineInstance.reset();
+                                setTimeout(() => {
+                                    editor.getNodes().forEach(async (n) => {
+                                        try { await engineInstance.fetch(n.id); } catch (e) { }
+                                    });
+                                }, 0);
+                            }
+                        };
+
+                        const callback = () => {
+                            if (def.updateStrategy === 'dataflow') {
+                                if (engineInstance) engineInstance.reset();
+                                if (engineInstance && editor) {
+                                    setTimeout(() => {
+                                        editor.getNodes().forEach(async (n) => {
+                                            try { await engineInstance.fetch(n.id); } catch (e) { }
+                                        });
+                                    }, 0);
+                                }
+                            } else {
+                                updateCallback();
+                            }
+                        };
+
+                        node = def.factory(callback);
+                    }
+
+                    if (node) {
+                        // Restore properties
+                        if (typeof node.restore === 'function' && nodeData.data) {
+                            node.restore(nodeData.data);
+                        } else if (nodeData.data && nodeData.data.properties && node.properties) {
+                            Object.assign(node.properties, nodeData.data.properties);
+                        }
+
+                        await editor.addNode(node);
+
+                        // Position relative to paste location
+                        // Offset from the group's top-left corner
+                        const offsetX = nodeData.position.x - minX;
+                        const offsetY = nodeData.position.y - minY;
+                        const newPos = { x: pasteX + offsetX, y: pasteY + offsetY };
+                        await area.translate(node.id, newPos);
+
+                        idMap[nodeData.data.id] = node.id;
+
+                        // Select new node
+                        if (selector) {
+                            selector.add({
+                                id: node.id,
+                                label: 'node',
+                                translate: () => {},
+                                unmount: () => {},
+                                unselect: () => {}
+                            }, true);
+                        }
+                    }
+                }
+            } finally {
+                programmaticMoveRef.current = false;
+                area?.updateBackdropCaptures?.();
+            }
+
+            // PERF FIX: Add connections in parallel
+            const pasteConnectionPromises = [];
+            for (const connData of data.connections) {
+                const newSourceId = idMap[connData.source];
+                const newTargetId = idMap[connData.target];
+
+                if (newSourceId && newTargetId) {
+                    const source = editor.getNode(newSourceId);
+                    const target = editor.getNode(newTargetId);
+                    if (source && target) {
+                        pasteConnectionPromises.push(
+                            editor.addConnection(new ClassicPreset.Connection(
+                                source,
+                                connData.sourceOutput,
+                                target,
+                                connData.targetInput
+                            ))
+                        );
+                    }
+                }
+            }
+            await Promise.all(pasteConnectionPromises);
+
+            // CRITICAL: Process the pasted nodes to establish data flow
+            // Without this, connections exist but data doesn't flow
+            if (engineInstance && editor) {
+                engineInstance.reset();
+                for (const n of editor.getNodes()) {
+                    try { await engineInstance.fetch(n.id); } catch (e) { }
+                }
+            }
+
+            // Force node updates to ensure connection visibility for dynamic sockets
+            // (e.g., TTSAnnouncementNode volume inputs)
+            setTimeout(() => {
+                for (const oldId of Object.keys(idMap)) {
+                    const newId = idMap[oldId];
+                    if (area) area.update('node', newId);
+                }
+            }, 100);
+
+            return idMap;
+        };
+
+        // Publish for Insert Clip so pasting works without a prior keypress.
+        pasteNodeGroupRef.current = pasteNodeGroup;
+
         const handleKeyDown = async (e) => {
             // Ignore inputs
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
@@ -2429,146 +2573,6 @@ export function Editor() {
                 }
             }
 
-            // Paste a node group at an absolute canvas position. Only
-            // connections inside the group are restored, so the pasted
-            // nodes arrive as a disconnected island the user can inspect.
-            // Used by Ctrl+V (mouse position) and by Insert Clip (offset
-            // from the current graph's bounding box).
-            const pasteNodeGroup = async (data, pasteX, pasteY) => {
-                const idMap = {}; // Old ID -> New ID
-
-                // Find the bounding box of the group to anchor it at paste location
-                let minX = Infinity, minY = Infinity;
-                for (const nodeData of data.nodes) {
-                    minX = Math.min(minX, nodeData.position.x);
-                    minY = Math.min(minY, nodeData.position.y);
-                }
-
-                // Deselect current selection
-                if (selector && selector.entities) {
-                    Array.from(selector.entities).forEach(entity => selector.remove(entity));
-                }
-
-                programmaticMoveRef.current = true;
-                try {
-                    for (const nodeData of data.nodes) {
-                        let node;
-                        const def = nodeRegistry.getByLabel(nodeData.label);
-
-                        if (def) {
-                            const updateCallback = () => {
-                                if (area) area.update("node", node.id);
-                                if (engineInstance && editor) {
-                                    engineInstance.reset();
-                                    setTimeout(() => {
-                                        editor.getNodes().forEach(async (n) => {
-                                            try { await engineInstance.fetch(n.id); } catch (e) { }
-                                        });
-                                    }, 0);
-                                }
-                            };
-
-                            const callback = () => {
-                                if (def.updateStrategy === 'dataflow') {
-                                    if (engineInstance) engineInstance.reset();
-                                    if (engineInstance && editor) {
-                                        setTimeout(() => {
-                                            editor.getNodes().forEach(async (n) => {
-                                                try { await engineInstance.fetch(n.id); } catch (e) { }
-                                            });
-                                        }, 0);
-                                    }
-                                } else {
-                                    updateCallback();
-                                }
-                            };
-
-                            node = def.factory(callback);
-                        }
-
-                        if (node) {
-                            // Restore properties
-                            if (typeof node.restore === 'function' && nodeData.data) {
-                                node.restore(nodeData.data);
-                            } else if (nodeData.data && nodeData.data.properties && node.properties) {
-                                Object.assign(node.properties, nodeData.data.properties);
-                            }
-
-                            await editor.addNode(node);
-
-                            // Position relative to paste location
-                            // Offset from the group's top-left corner
-                            const offsetX = nodeData.position.x - minX;
-                            const offsetY = nodeData.position.y - minY;
-                            const newPos = { x: pasteX + offsetX, y: pasteY + offsetY };
-                            await area.translate(node.id, newPos);
-
-                            idMap[nodeData.data.id] = node.id;
-
-                            // Select new node
-                            if (selector) {
-                                selector.add({
-                                    id: node.id,
-                                    label: 'node',
-                                    translate: () => {},
-                                    unmount: () => {},
-                                    unselect: () => {}
-                                }, true);
-                            }
-                        }
-                    }
-                } finally {
-                    programmaticMoveRef.current = false;
-                    area?.updateBackdropCaptures?.();
-                }
-
-                // PERF FIX: Add connections in parallel
-                const pasteConnectionPromises = [];
-                for (const connData of data.connections) {
-                    const newSourceId = idMap[connData.source];
-                    const newTargetId = idMap[connData.target];
-
-                    if (newSourceId && newTargetId) {
-                        const source = editor.getNode(newSourceId);
-                        const target = editor.getNode(newTargetId);
-                        if (source && target) {
-                            pasteConnectionPromises.push(
-                                editor.addConnection(new ClassicPreset.Connection(
-                                    source,
-                                    connData.sourceOutput,
-                                    target,
-                                    connData.targetInput
-                                ))
-                            );
-                        }
-                    }
-                }
-                await Promise.all(pasteConnectionPromises);
-
-                // CRITICAL: Process the pasted nodes to establish data flow
-                // Without this, connections exist but data doesn't flow
-                if (engineInstance && editor) {
-                    engineInstance.reset();
-                    for (const n of editor.getNodes()) {
-                        try { await engineInstance.fetch(n.id); } catch (e) { }
-                    }
-                }
-
-                // Force node updates to ensure connection visibility for dynamic sockets
-                // (e.g., TTSAnnouncementNode volume inputs)
-                setTimeout(() => {
-                    for (const oldId of Object.keys(idMap)) {
-                        const newId = idMap[oldId];
-                        if (area) area.update('node', newId);
-                    }
-                }, 100);
-
-                return idMap;
-            };
-
-            // Expose for Insert Clip: paste a fragment as an island offset
-            // from the current graph's bounding box.
-            pasteNodeGroupRef.current = pasteNodeGroup;
 
             // Paste (Ctrl+V)
             if ((e.ctrlKey || e.metaKey) && e.code === 'KeyV') {
