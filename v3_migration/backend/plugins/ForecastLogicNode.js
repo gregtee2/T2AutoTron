@@ -306,14 +306,14 @@
                 Object.entries(data.outputs).map(([key, output]) =>
                     React.createElement('div', {
                         key, className: 'socket-row',
-                        style: { display: 'flex', alignItems: 'center', marginBottom: '4px' }
+                        style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', marginBottom: '4px' }
                     }, [
+                        React.createElement('span', { key: 'label', className: 'socket-label' }, output.label || key),
                         React.createElement(RefComponent, {
                             key: 'socket',
                             init: (ref) => emit({ type: 'render', data: { type: 'socket', side: 'output', key, nodeId: data.id, element: ref, payload: output.socket } }),
                             unmount: (ref) => emit({ type: 'unmount', data: { element: ref } })
-                        }),
-                        React.createElement('span', { key: 'label', className: 'socket-label' }, output.label || key)
+                        })
                     ])
                 )
             )

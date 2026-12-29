@@ -187,20 +187,21 @@
             ? `Until ${new Date(state.suspendUntil).toLocaleString()}`
             : 'Not suspended';
 
+        // Inputs render socket-first on the left; outputs render label-first
+        // with justifyContent flex-end so the socket sits on the right.
         const renderSockets = (entries, side) => React.createElement('div', { key: side, className: 'io-container', style: { padding: '8px 10px' } },
-            Object.entries(entries).map(([key, socketObj]) =>
-                React.createElement('div', {
+            Object.entries(entries).map(([key, socketObj]) => {
+                const socketEl = React.createElement(RefComponent, {
+                    key: 'socket',
+                    init: (ref) => emit({ type: 'render', data: { type: 'socket', side, key, nodeId: data.id, element: ref, payload: socketObj.socket } }),
+                    unmount: (ref) => emit({ type: 'unmount', data: { element: ref } })
+                });
+                const labelEl = React.createElement('span', { key: 'label', className: 'socket-label' }, socketObj.label || key);
+                return React.createElement('div', {
                     key, className: 'socket-row',
-                    style: { display: 'flex', alignItems: 'center', marginBottom: '4px' }
-                }, [
-                    React.createElement(RefComponent, {
-                        key: 'socket',
-                        init: (ref) => emit({ type: 'render', data: { type: 'socket', side, key, nodeId: data.id, element: ref, payload: socketObj.socket } }),
-                        unmount: (ref) => emit({ type: 'unmount', data: { element: ref } })
-                    }),
-                    React.createElement('span', { key: 'label', className: 'socket-label' }, socketObj.label || key)
-                ])
-            )
+                    style: { display: 'flex', alignItems: 'center', justifyContent: side === 'output' ? 'flex-end' : 'flex-start', marginBottom: '4px' }
+                }, side === 'output' ? [labelEl, socketEl] : [socketEl, labelEl]);
+            })
         );
 
         return React.createElement('div', { className: 'logic-node rain-suspend-node', style: { padding: '0', minWidth: '280px' } }, [

@@ -1,3 +1,7 @@
+## [2.1.279] - 2026-12-28
+### Fixed
+- Forecast Logic and Rain Suspend output sockets render on the right side (label-first, flex-end) instead of the left, matching all other nodes.
+
 ## [2.1.278] - 2026-12-28
 ### Fixed
 - Insert Clip: paste function is now published when the editor initializes instead of on first keypress, so clicking a clip works immediately.
