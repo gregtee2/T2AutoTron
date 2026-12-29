@@ -1,3 +1,7 @@
+## [2.1.284] - 2026-12-29
+### Added
+- **Sub-Graph rename & resize:** Added an explicit ✏️ Rename button next to the Sub-Graph title (one click, Enter/blur to save, Esc to cancel) so renaming no longer fights double-click-to-enter, and a bottom-right ↘ drag handle to resize Sub-Graph nodes. Size is stored in `properties.width`/`height`, persisted through `serialize()`/`restore()`, and respects the height needed for exposed sockets. New Sub-Graphs now start at 240×160 instead of 200×120.
+
 ## [2.1.283] - 2026-12-29
 ### Fixed
 - **Sub-Graph enter/exit navigation:** Added a transition lock (`subGraphTransitionRef`) and stopped double-click bubbling on the `▶ Enter Sub-Graph` button to prevent concurrent graph transitions; guarded `loadGraphData` with `programmaticMoveRef`/`loadingRef`/`window.graphLoading` so Backdrop (Group) nodes restore cleanly without blocking locked groups or dragging other nodes; verified empty canvas and deduplicated node/connection IDs before restoring; preserved boundary-mapped exposed ports on exit; refreshed backdrop captures and group navigation; and paused auto-save while inside a Sub-Graph so it cannot overwrite the main graph.

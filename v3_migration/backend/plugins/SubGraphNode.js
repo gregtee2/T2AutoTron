@@ -26,13 +26,15 @@
         constructor(changeCallback) {
             super("Sub-Graph");
             this.changeCallback = changeCallback;
-            this.width = 200;
-            this.height = 120;
-            
+            this.width = 240;
+            this.height = 160;
+
             this.properties = {
                 name: "Untitled Sub-Graph",
                 description: "",
                 icon: "📦",
+                width: 240,
+                height: 160,
                 // Internal graph data
                 internalNodes: [],
                 internalConnections: [],
@@ -83,7 +85,14 @@
                 this.properties.exposedInputs.length + 1,
                 this.properties.exposedOutputs.length + 1
             );
-            this.height = Math.max(120, 60 + socketCount * 30);
+            const minHeight = Math.max(120, 60 + socketCount * 30);
+            const requestedHeight = Number.isFinite(this.properties.height) ? this.properties.height : minHeight;
+            this.height = Math.max(minHeight, requestedHeight);
+            if (Number.isFinite(this.properties.width) && this.properties.width >= 160) {
+                this.width = this.properties.width;
+            } else {
+                this.width = 240;
+            }
         }
         
         /**
@@ -172,6 +181,8 @@
                 name: this.properties.name,
                 description: this.properties.description,
                 icon: this.properties.icon,
+                width: this.properties.width,
+                height: this.properties.height,
                 internalNodes: this.properties.internalNodes,
                 internalConnections: this.properties.internalConnections,
                 exposedInputs: this.properties.exposedInputs,
@@ -194,17 +205,76 @@
     function SubGraphNodeComponent({ data, emit }) {
         const [name, setName] = useState(data.properties?.name || "Untitled Sub-Graph");
         const [isEditing, setIsEditing] = useState(false);
+        const [nodeWidth, setNodeWidth] = useState(Number.isFinite(data.properties?.width) ? data.properties.width : 240);
+        const [nodeHeight, setNodeHeight] = useState(Number.isFinite(data.properties?.height) ? data.properties.height : 160);
         const inputRef = useRef(null);
-        
+        const rootRef = useRef(null);
+        const resizeStateRef = useRef(null);
+
         // Get shared components
         const { NodeHeader, HelpIcon } = window.T2Controls || {};
         const RefComponent = window.RefComponent;
-        
+
         useEffect(() => {
             if (data.properties) {
                 setName(data.properties.name);
             }
         }, [data.properties?.name]);
+
+        useEffect(() => {
+            if (Number.isFinite(data.properties?.width)) setNodeWidth(data.properties.width);
+            if (Number.isFinite(data.properties?.height)) setNodeHeight(data.properties.height);
+        }, [data.properties?.width, data.properties?.height]);
+
+        const socketCount = Math.max(
+            (data.properties?.exposedInputs?.length || 0) + 1,
+            (data.properties?.exposedOutputs?.length || 0) + 1
+        );
+        const minWidth = 160;
+        const minHeight = Math.max(120, 60 + socketCount * 30);
+        const maxWidth = 640;
+        const maxHeight = 600;
+
+        const applySize = (w, h) => {
+            const nextWidth = Math.min(maxWidth, Math.max(minWidth, Math.round(w)));
+            const nextHeight = Math.min(maxHeight, Math.max(minHeight, Math.round(h)));
+            data.properties.width = nextWidth;
+            data.properties.height = nextHeight;
+            data.width = nextWidth;
+            data.height = nextHeight;
+            setNodeWidth(nextWidth);
+            setNodeHeight(nextHeight);
+            if (data.changeCallback) data.changeCallback();
+        };
+
+        const startResize = (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const startWidth = Number.isFinite(data.properties?.width) ? data.properties.width : 240;
+            const startHeight = Number.isFinite(data.properties?.height) ? data.properties.height : 160;
+            resizeStateRef.current = { startX, startY, startWidth, startHeight };
+
+            const onMove = (moveEvent) => {
+                const state = resizeStateRef.current;
+                if (!state) return;
+                applySize(state.startWidth + (moveEvent.clientX - state.startX), state.startHeight + (moveEvent.clientY - state.startY));
+            };
+            const onUp = () => {
+                resizeStateRef.current = null;
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onUp);
+            };
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+        };
+
+        useEffect(() => () => {
+            if (resizeStateRef.current) {
+                resizeStateRef.current = null;
+            }
+        }, []);
         
         // Handle double-click to enter sub-graph
         const handleDoubleClick = (e) => {
@@ -231,18 +301,27 @@
         // Handle name editing
         const startEditing = (e) => {
             e.stopPropagation();
+            e.preventDefault();
             setIsEditing(true);
-            setTimeout(() => inputRef.current?.focus(), 0);
+            setTimeout(() => {
+                inputRef.current?.focus();
+                inputRef.current?.select();
+            }, 0);
         };
-        
+
         const finishEditing = () => {
+            if (!isEditing) return;
+            const trimmed = (name || '').trim();
             setIsEditing(false);
-            data.properties.name = name;
+            const nextName = trimmed || "Untitled Sub-Graph";
+            data.properties.name = nextName;
+            setName(nextName);
             if (data.changeCallback) data.changeCallback();
         };
-        
+
         const handleKeyDown = (e) => {
             if (e.key === 'Enter') {
+                e.preventDefault();
                 finishEditing();
             } else if (e.key === 'Escape') {
                 setName(data.properties?.name || "Untitled Sub-Graph");
@@ -258,13 +337,20 @@
         const outputCount = (data.properties?.exposedOutputs?.length || 0) + 1;
         
         return React.createElement('div', {
+            ref: rootRef,
             className: 'subgraph-node',
             onDoubleClick: handleDoubleClick,
             style: {
+                position: 'relative',
+                boxSizing: 'border-box',
+                width: `${nodeWidth}px`,
+                height: `${nodeHeight}px`,
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column',
                 background: 'linear-gradient(135deg, #2a4858 0%, #1a2f3a 100%)',
                 borderRadius: '8px',
                 padding: '8px',
-                minWidth: '180px',
                 border: '2px solid #3d6070',
                 cursor: 'pointer'
             }
@@ -278,7 +364,8 @@
                     gap: '8px',
                     marginBottom: '8px',
                     borderBottom: '1px solid #3d6070',
-                    paddingBottom: '6px'
+                    paddingBottom: '6px',
+                    flexShrink: 0
                 }
             }, [
                 // Icon
@@ -286,9 +373,9 @@
                     key: 'icon',
                     style: { fontSize: '18px' }
                 }, data.properties?.icon || '📦'),
-                
+
                 // Name (editable)
-                isEditing ? 
+                isEditing ?
                     React.createElement('input', {
                         key: 'name-input',
                         ref: inputRef,
@@ -297,8 +384,10 @@
                         onBlur: finishEditing,
                         onKeyDown: handleKeyDown,
                         onPointerDown: (e) => e.stopPropagation(),
+                        onDoubleClick: (e) => e.stopPropagation(),
                         style: {
                             flex: 1,
+                            minWidth: 0,
                             background: '#1a2530',
                             border: '1px solid #4a90a4',
                             borderRadius: '3px',
@@ -311,15 +400,45 @@
                     React.createElement('span', {
                         key: 'name',
                         onDoubleClick: startEditing,
+                        title: 'Double-click to rename, or click ✏️',
                         style: {
                             flex: 1,
+                            minWidth: 0,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
                             color: '#e0e0e0',
                             fontWeight: 'bold',
                             fontSize: '13px',
                             cursor: 'text'
                         }
                     }, name),
-                
+
+                // Rename button
+                React.createElement('button', {
+                    key: 'rename-btn',
+                    type: 'button',
+                    title: 'Rename sub-graph',
+                    'aria-label': 'Rename sub-graph',
+                    onClick: startEditing,
+                    onDoubleClick: (e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                    },
+                    onPointerDown: (e) => e.stopPropagation(),
+                    style: {
+                        flexShrink: 0,
+                        background: 'transparent',
+                        border: '1px solid rgba(255,255,255,0.25)',
+                        borderRadius: '4px',
+                        color: '#cde',
+                        padding: '2px 6px',
+                        cursor: 'pointer',
+                        fontSize: '12px',
+                        lineHeight: 1
+                    }
+                }, '✏️'),
+
                 // Help icon
                 HelpIcon && React.createElement(HelpIcon, {
                     key: 'help',
@@ -327,7 +446,7 @@
                     size: 14
                 })
             ]),
-            
+
             // Info section - double-click here to enter
             React.createElement('div', {
                 key: 'info',
@@ -339,7 +458,8 @@
                     cursor: 'pointer',
                     padding: '4px',
                     borderRadius: '4px',
-                    background: 'rgba(255,255,255,0.05)'
+                    background: 'rgba(255,255,255,0.05)',
+                    flexShrink: 0
                 },
                 title: 'Double-click to enter sub-graph'
             }, [
@@ -380,7 +500,10 @@
                 key: 'sockets',
                 style: {
                     display: 'flex',
-                    justifyContent: 'space-between'
+                    justifyContent: 'space-between',
+                    flex: 1,
+                    minHeight: 0,
+                    overflow: 'hidden'
                 }
             }, [
                 // Inputs column
@@ -440,9 +563,35 @@
                     fontSize: '10px',
                     color: '#667788',
                     textAlign: 'center',
-                    fontStyle: 'italic'
+                    fontStyle: 'italic',
+                    flexShrink: 0
                 }
-            }, '⇥ Double-click to enter')
+            }, '⇥ Double-click to enter'),
+
+            // Resize handle (bottom-right)
+            React.createElement('div', {
+                key: 'resize-handle',
+                title: 'Drag to resize',
+                onPointerDown: startResize,
+                onDoubleClick: (e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                },
+                style: {
+                    position: 'absolute',
+                    right: 2,
+                    bottom: 2,
+                    width: 16,
+                    height: 16,
+                    cursor: 'nwse-resize',
+                    zIndex: 2,
+                    color: '#8aa8b8',
+                    fontSize: '10px',
+                    lineHeight: '16px',
+                    textAlign: 'center',
+                    userSelect: 'none'
+                }
+            }, '↘')
         ]);
     }
     

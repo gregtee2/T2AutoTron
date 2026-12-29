@@ -3237,6 +3237,8 @@ export function Editor() {
                 name: `Sub-Graph (${nodes.length} nodes)`,
                 description: '',
                 icon: '📦',
+                width: 240,
+                height: 160,
                 internalNodes,
                 internalConnections,
                 exposedInputs,
