@@ -6,10 +6,10 @@
     "parameters": {
       "wateringDays": "Tue/Thu/Sat — Day of Week Comparison only supports single day, contiguous range, or all; this sample chains three single-day nodes with an OR gate. A multi-day-set node would simplify this.",
       "wateringWindow": "05:00 AM to 06:00 AM",
-      "rainHold": "Forecast Logic: daily max precip over 1 day >= 70% OR next-24h hourly precip >= 70% (all output) feeds Rain Suspend 'hold' and (via Logic Operations 'inverse') gates the AND.",
+      "rainHold": "Forecast Logic: daily max precip over 1 day >= 70% OR next-24h hourly precip >= 70% (all output) gates the AND (via Logic Operations 'inverse') to hold watering for that day only.",
       "rainDetection": "Weather Logic hourly_rain >= 0.10 in feeds Rain Suspend 'rain'.",
       "suspendDays": 3,
-      "suspendTrigger": "Rain Suspend triggerMode 'either' — latches on rain OR forecast hold, rising edge only; backend node persists suspendUntil to disk."
+      "suspendTrigger": "Rain Suspend triggerMode 'rain' — only actual rain starts the 3-day suspension (rising edge only; backend node persists suspendUntil and last rain/hold state to disk)."
     },
     "gaps": [],
     "assumptions": [
@@ -137,7 +137,7 @@
         "properties": {
           "suspendDays": 3,
           "suspendHours": 0,
-          "triggerMode": "either",
+          "triggerMode": "rain",
           "suspendUntil": null,
           "debug": false
         }
@@ -190,7 +190,6 @@
     { "id": "c-forecast-not", "source": "sprinkler-forecast", "target": "sprinkler-no-hold", "sourceOutput": "all", "targetInput": "in0" },
     { "id": "c-not-allow", "source": "sprinkler-no-hold", "target": "sprinkler-allow", "sourceOutput": "inverse", "targetInput": "in2" },
     { "id": "c-weather-suspend", "source": "sprinkler-weather", "target": "sprinkler-suspend", "sourceOutput": "hourly_rain", "targetInput": "rain" },
-    { "id": "c-forecast-suspend", "source": "sprinkler-forecast", "target": "sprinkler-suspend", "sourceOutput": "all", "targetInput": "hold" },
     { "id": "c-suspend-allow", "source": "sprinkler-suspend", "target": "sprinkler-allow", "sourceOutput": "allow", "targetInput": "in3" },
     { "id": "c-allow-valve", "source": "sprinkler-allow", "target": "sprinkler-valve", "sourceOutput": "result", "targetInput": "trigger" },
     { "id": "c-allow-debug", "source": "sprinkler-allow", "target": "sprinkler-debug", "sourceOutput": "result", "targetInput": "input" }

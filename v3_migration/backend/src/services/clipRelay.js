@@ -63,6 +63,17 @@ function safeClipFileName(name) {
   return base.replace(/[^a-zA-Z0-9._-]/g, '_') || 'clip.json';
 }
 
+function loadCatalog() {
+  const candidates = [
+    path.join(__dirname, '..', '..', '..', 'tools', 'node-catalog.json'),
+    path.join(__dirname, '..', '..', '..', '..', 'tools', 'node-catalog.json')
+  ];
+  for (const p of candidates) {
+    try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { /* try next */ }
+  }
+  return null;
+}
+
 /**
  * Poll the relay once. Pure-ish: fetch and catalog are injectable for tests.
  * @returns {Promise<{ checked: number, added: string[], skipped: number, rejected: Array<{name, errors}>, error?: string }>}
@@ -72,7 +83,7 @@ async function pollOnce(options = {}) {
   const token = options.token ?? process.env.CLIP_RELAY_TOKEN ?? '';
   const dir = options.dir || clipsDir();
   const fetchImpl = options.fetchImpl || fetch;
-  const catalog = options.catalog ?? null;
+  const catalog = options.catalog !== undefined ? options.catalog : loadCatalog();
   const timeoutMs = options.timeoutMs ?? 8000;
 
   if (!baseUrl) return { checked: 0, added: [], skipped: 0, rejected: [], error: 'CLIP_RELAY_URL not configured' };
@@ -165,10 +176,21 @@ function deleteLocalClip(name, dir) {
   const safe = safeClipFileName(name);
   if (safe !== name) return false;
   const d = dir || clipsDir();
+  const filePath = path.join(d, safe);
   try {
-    fs.unlinkSync(path.join(d, safe));
     const index = loadIndex(d);
-    delete index[safe];
+    let hash = index[safe]?.hash;
+    if (!hash) {
+      try { hash = hashContent(fs.readFileSync(filePath, 'utf8')); } catch { /* ignore */ }
+    }
+    fs.unlinkSync(filePath);
+    // Keep a tombstone with the content hash so pollOnce does not re-download
+    // the same clip; a modified clip with a new hash will still be accepted.
+    if (hash) {
+      index[safe] = { hash, deleted: true, deletedAt: new Date().toISOString() };
+    } else {
+      delete index[safe];
+    }
     saveIndex(d, index);
     return true;
   } catch { return false; }
@@ -204,5 +226,5 @@ function stopPoller() {
 
 module.exports = {
   pollOnce, listLocalClips, readLocalClip, deleteLocalClip,
-  startPoller, stopPoller, clipsDir, hashContent, safeClipFileName
+  startPoller, stopPoller, loadCatalog, clipsDir, hashContent, safeClipFileName
 };

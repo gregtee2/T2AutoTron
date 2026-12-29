@@ -22,7 +22,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 function defaultStateDir() {
   return process.env.RAIN_SUSPEND_STATE_DIR ||
     process.env.GRAPH_SAVE_PATH ||
-    path.join(__dirname, '..', '..', '..', 'Saved_Graphs');
+    path.join(__dirname, '..', '..', '..', '..', 'Saved_Graphs');
 }
 
 function stateFileFor(nodeId, stateDir) {
@@ -34,7 +34,14 @@ function readPersistedState(nodeId, stateDir) {
   try {
     const raw = fs.readFileSync(stateFileFor(nodeId, stateDir), 'utf8');
     const parsed = JSON.parse(raw);
-    if (typeof parsed.suspendUntil === 'number') return parsed;
+    if (parsed && (parsed.suspendUntil === null || typeof parsed.suspendUntil === 'number')) {
+      return {
+        suspendUntil: parsed.suspendUntil,
+        lastRain: !!parsed.lastRain,
+        lastHold: !!parsed.lastHold,
+        updatedAt: parsed.updatedAt ?? null
+      };
+    }
   } catch { /* missing or corrupt — start fresh */ }
   return null;
 }
@@ -56,7 +63,7 @@ function writePersistedState(nodeId, stateDir, state) {
 /**
  * Pure suspension evaluation — exported for tests.
  *
- * @param {object} state - { suspendUntil: number|null, lastRain: boolean }
+ * @param {object} state - { suspendUntil: number|null, lastRain: boolean, lastHold?: boolean }
  * @param {object} input - { rain: boolean, hold: boolean, clear: boolean, nowMs: number }
  * @param {object} props - { suspendDays: number, suspendHours: number, triggerMode: 'rain'|'hold'|'either' }
  * @returns {{ suspended: boolean, suspendUntil: number|null, latched: boolean, expired: boolean, cleared: boolean }}
@@ -73,13 +80,15 @@ function evaluateSuspension(state, input, props) {
     suspendUntil = null;
   }
 
-  const triggerActive = props.triggerMode === 'hold' ? !!input.hold
-    : props.triggerMode === 'rain' ? !!input.rain
-    : (!!input.rain || !!input.hold);
+  // Track rain and hold rising edges independently so one input being high
+  // never masks a rising edge on the other.
+  const rainRising = !!input.rain && !state.lastRain;
+  const holdRising = !!input.hold && !state.lastHold;
+  const triggerRising = props.triggerMode === 'hold' ? holdRising
+    : props.triggerMode === 'rain' ? rainRising
+    : (rainRising || holdRising);
 
-  // Latch only on a rising edge, so a held-true input doesn't re-extend the
-  // suspension every tick.
-  if (triggerActive && !state.lastRain && !input.clear) {
+  if (triggerRising && !input.clear) {
     const durationMs = props.suspendHours ? props.suspendHours * 60 * 60 * 1000
       : Math.max(1, props.suspendDays || 1) * DAY_MS;
     suspendUntil = nowMs + durationMs;
@@ -106,7 +115,7 @@ class RainSuspendNode {
       suspendUntil: null,
       debug: false
     };
-    this._state = { lastRain: false };
+    this._state = { lastRain: false, lastHold: false };
     this._restored = false;
   }
 
@@ -114,15 +123,20 @@ class RainSuspendNode {
     if (data.properties) {
       Object.assign(this.properties, data.properties);
       this._state.lastRain = false;
+      this._state.lastHold = false;
       this._restored = false; // load from disk on first tick
     }
   }
 
   _loadPersisted() {
     const persisted = readPersistedState(this.id, this.properties.stateDir);
-    if (persisted && persisted.suspendUntil !== null) {
-      this.properties.suspendUntil = persisted.suspendUntil;
-      if (VERBOSE) console.log(`[RainSuspendNode] Restored suspension for ${this.id} until ${new Date(persisted.suspendUntil).toISOString()}`);
+    if (persisted) {
+      if (persisted.suspendUntil !== null) {
+        this.properties.suspendUntil = persisted.suspendUntil;
+        if (VERBOSE) console.log(`[RainSuspendNode] Restored suspension for ${this.id} until ${new Date(persisted.suspendUntil).toISOString()}`);
+      }
+      this._state.lastRain = persisted.lastRain;
+      this._state.lastHold = persisted.lastHold;
     }
     this._restored = true;
   }
@@ -135,22 +149,29 @@ class RainSuspendNode {
     const hold = !!inputs.hold?.[0];
     const clear = !!inputs.clear?.[0];
 
+    const prevRain = this._state.lastRain;
+    const prevHold = this._state.lastHold;
+
     const result = evaluateSuspension(
-      { suspendUntil: this.properties.suspendUntil, lastRain: this._state.lastRain },
+      { suspendUntil: this.properties.suspendUntil, lastRain: prevRain, lastHold: prevHold },
       { rain, hold, clear, nowMs },
       this.properties
     );
 
-    // Persist only on transitions, never per-tick.
-    if (result.latched || result.expired || result.cleared) {
+    const inputChanged = rain !== prevRain || hold !== prevHold;
+    this._state.lastRain = rain;
+    this._state.lastHold = hold;
+
+    // Persist only on state transitions (latch, expiry, clear, or rain/hold edge), never per-tick.
+    if (result.latched || result.expired || result.cleared || inputChanged) {
       this.properties.suspendUntil = result.suspendUntil;
       writePersistedState(this.id, this.properties.stateDir, {
         suspendUntil: result.suspendUntil,
+        lastRain: rain,
+        lastHold: hold,
         updatedAt: nowMs
       });
     }
-
-    this._state.lastRain = rain || hold;
 
     if (VERBOSE || this.properties.debug) {
       console.log(`[RainSuspendNode] suspended=${result.suspended} until=${result.suspendUntil ? new Date(result.suspendUntil).toISOString() : 'none'}`);

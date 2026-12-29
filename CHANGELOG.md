@@ -1,3 +1,10 @@
+## [2.1.280] - 2026-12-28
+### Fixed
+- Forecast Logic: fixed stale socket listener closures, daily/hourly clobbering, shared `hourly-rain-update` crosstalk, `hourlyDayOffset` window start, and `1%` -> `100%` percentage scaling in both layers; removed unused imports in `ForecastNodes.js`.
+- Rain Suspend: tracked `rain` and `hold` rising edges independently in both layers; persisted `lastRain`/`lastHold` in backend so restarts during rain do not extend suspensions; fixed default local state path to `v3_migration/Saved_Graphs`; refreshed on-screen status text live on state transitions.
+- Clip Tray & Validation: kept tombstones for deleted clips so unchanged clips are not re-downloaded; shared `loadCatalog()` across poller and routes and shipped `node-catalog.json` in the add-on Dockerfile.
+- Sample sprinkler clip: disconnected forecast from Rain Suspend `hold` (set `triggerMode: "rain"`) so only actual rain triggers the multi-day pause, and removed the duplicate copy in `v3_migration/tools/`.
+
 ## [2.1.279] - 2026-12-28
 ### Fixed
 - Forecast Logic and Rain Suspend output sockets render on the right side (label-first, flex-end) instead of the left, matching all other nodes.

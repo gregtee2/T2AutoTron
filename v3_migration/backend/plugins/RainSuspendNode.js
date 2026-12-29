@@ -60,10 +60,12 @@
         const nowMs = input.nowMs;
         let suspendUntil = state.suspendUntil ?? null;
         if (input.clear) suspendUntil = null;
-        const triggerActive = props.triggerMode === 'hold' ? !!input.hold
-            : props.triggerMode === 'rain' ? !!input.rain
-            : (!!input.rain || !!input.hold);
-        if (triggerActive && !state.lastRain && !input.clear) {
+        const rainRising = !!input.rain && !state.lastRain;
+        const holdRising = !!input.hold && !state.lastHold;
+        const triggerRising = props.triggerMode === 'hold' ? holdRising
+            : props.triggerMode === 'rain' ? rainRising
+            : (rainRising || holdRising);
+        if (triggerRising && !input.clear) {
             const durationMs = props.suspendHours
                 ? props.suspendHours * 60 * 60 * 1000
                 : Math.max(1, props.suspendDays || 1) * DAY_MS;
@@ -90,6 +92,7 @@
                 debug: false
             };
             this._lastRain = false;
+            this._lastHold = false;
 
             this.addInput("rain", new ClassicPreset.Input(sockets.boolean || new ClassicPreset.Socket('boolean'), "Rain"));
             this.addInput("hold", new ClassicPreset.Input(sockets.boolean || new ClassicPreset.Socket('boolean'), "Hold"));
@@ -103,13 +106,20 @@
             const rain = !!inputs.rain?.[0];
             const hold = !!inputs.hold?.[0];
             const clear = !!inputs.clear?.[0];
+            const prevSuspendUntil = this.properties.suspendUntil;
             const result = evaluateSuspension(
-                { suspendUntil: this.properties.suspendUntil, lastRain: this._lastRain },
+                { suspendUntil: prevSuspendUntil, lastRain: this._lastRain, lastHold: this._lastHold },
                 { rain, hold, clear, nowMs: Date.now() },
                 this.properties
             );
             this.properties.suspendUntil = result.suspendUntil;
-            this._lastRain = rain || hold;
+            this._lastRain = rain;
+            this._lastHold = hold;
+            // Notify the React component to redraw when suspension state changes
+            // without calling changeCallback() inside data() (which resets the engine).
+            if (prevSuspendUntil !== result.suspendUntil && typeof this._onStatusChange === 'function') {
+                this._onStatusChange();
+            }
             if (this.properties.debug) {
                 console.log(`[RainSuspend] suspended=${result.suspended} until=${result.suspendUntil}`);
             }
@@ -124,6 +134,7 @@
             if (state.properties) {
                 Object.assign(this.properties, state.properties);
                 this._lastRain = false;
+                this._lastHold = false;
             }
         }
 
@@ -150,13 +161,20 @@
         const [suspended, setSuspended] = useState(!!data.properties.suspendUntil && data.properties.suspendUntil > Date.now());
 
         useEffect(() => {
-            const originalCallback = data.changeCallback;
-            data.changeCallback = () => {
+            const syncFromNode = () => {
                 setState({ ...data.properties });
                 setSuspended(!!data.properties.suspendUntil && data.properties.suspendUntil > Date.now());
+            };
+            const originalCallback = data.changeCallback;
+            data.changeCallback = () => {
+                syncFromNode();
                 if (originalCallback) originalCallback();
             };
-            return () => { data.changeCallback = originalCallback; };
+            data._onStatusChange = syncFromNode;
+            return () => {
+                data.changeCallback = originalCallback;
+                if (data._onStatusChange === syncFromNode) data._onStatusChange = null;
+            };
         }, [data]);
 
         const updateProperty = (key, value) => {

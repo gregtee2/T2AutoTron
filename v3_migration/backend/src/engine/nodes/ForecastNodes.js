@@ -11,8 +11,6 @@
  * over. `now` is injectable for tests via properties._nowOverride.
  */
 
-const fs = require('fs');
-const path = require('path');
 const registry = require('../BackendNodeRegistry');
 
 const VERBOSE = process.env.VERBOSE_LOGGING === 'true';
@@ -27,10 +25,21 @@ function todayKey(now) {
   return `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
 }
 
-function asPercent(value) {
+function isFractionScale(daily) {
+  if (!Array.isArray(daily) || daily.length === 0) return false;
+  if (daily.some(d => d && (d.precipUnit === 'fraction' || (d.precip === undefined && typeof d.pop === 'number')))) {
+    return true;
+  }
+  const nums = daily.map(d => d?.precip).filter(v => typeof v === 'number' && !Number.isNaN(v));
+  // Both Open-Meteo and formatted OpenWeatherMap return 0-100 integers; treat the
+  // series as fractions only if values stay <= 1 and at least one is a decimal in (0, 1).
+  return nums.length > 0 && nums.every(v => v >= 0 && v <= 1) && nums.some(v => v > 0 && v < 1);
+}
+
+function asPercent(value, isFraction = false) {
   if (typeof value !== 'number' || Number.isNaN(value)) return null;
-  // OpenWeatherMap daily precip is a fraction (0-1); Open-Meteo is already 0-100.
-  return value <= 1 ? Math.round(value * 100) : Math.round(value);
+  if (isFraction || (value > 0 && value < 1)) return Math.round(value * 100);
+  return Math.round(value);
 }
 
 async function loadForecastData(now, haToken) {
@@ -88,7 +97,10 @@ function evaluateDailyPrecip(daily, props) {
   if (!Array.isArray(daily) || daily.length === 0) return { value: null, condition: false };
   const days = Math.max(1, Math.min(5, props.forecastDays || 1));
   const window = daily.slice(0, days);
-  const values = window.map(d => asPercent(d.precip)).filter(v => v !== null);
+  const fractionScale = isFractionScale(daily);
+  const values = window
+    .map(d => asPercent(d?.precip !== undefined ? d.precip : d?.pop, fractionScale))
+    .filter(v => v !== null);
   if (values.length === 0) return { value: null, condition: false };
   const value = Math.max(...values);
   let condition = value >= props.precipThreshold;
@@ -100,9 +112,9 @@ function evaluateDailyPrecip(daily, props) {
  * Evaluate a forecast-rain condition from hourly rain data.
  * Pure function — exported for tests.
  *
- * @param {object} hourly - result of fetchHourlyRainForecast ({ hours: [...] })
+ * @param {object} hourly - result of fetchHourlyRainForecast ({ hours: [...], dayOffset? })
  * @param {number} nowMs - current time in ms
- * @param {object} props - { hourlyWindowHours: number, hourlyThreshold: number, hourlyInvert: boolean }
+ * @param {object} props - { hourlyWindowHours: number, hourlyThreshold: number, hourlyInvert: boolean, hourlyDayOffset?: number }
  * @returns {{ value: number|null, condition: boolean }}
  */
 function evaluateHourlyPrecip(hourly, nowMs, props) {
@@ -110,11 +122,19 @@ function evaluateHourlyPrecip(hourly, nowMs, props) {
     return { value: null, condition: false };
   }
   const windowHours = Math.max(1, Math.min(48, props.hourlyWindowHours || 24));
-  const cutoff = nowMs + windowHours * 60 * 60 * 1000;
+  const dayOffset = Math.max(0, Number(props.hourlyDayOffset ?? hourly.dayOffset) || 0);
+  let windowStartMs = nowMs;
+  if (dayOffset > 0) {
+    const startDate = new Date(nowMs);
+    startDate.setHours(0, 0, 0, 0);
+    startDate.setDate(startDate.getDate() + dayOffset);
+    windowStartMs = startDate.getTime();
+  }
+  const cutoff = windowStartMs + windowHours * 60 * 60 * 1000;
   const values = hourly.hours
     .filter(h => {
       const t = Date.parse(h.time);
-      return !Number.isNaN(t) && t >= nowMs && t < cutoff;
+      return !Number.isNaN(t) && t >= windowStartMs && t < cutoff;
     })
     .map(h => (typeof h.probability === 'number' ? h.probability : null))
     .filter(v => v !== null);

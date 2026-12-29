@@ -13,7 +13,7 @@
 
     const { ClassicPreset } = window.Rete;
     const React = window.React;
-    const { useState, useEffect } = React;
+    const { useState, useEffect, useRef } = React;
     const RefComponent = window.RefComponent;
     const sockets = window.sockets;
     const socket = window.socket;
@@ -57,16 +57,29 @@
         logicType: "Combine enabled checks: AND requires all, OR requires any."
     };
 
-    const asPercent = (value) => {
+    const isFractionScale = (daily) => {
+        if (!Array.isArray(daily) || daily.length === 0) return false;
+        if (daily.some(d => d && (d.precipUnit === 'fraction' || (d.precip === undefined && typeof d.pop === 'number')))) {
+            return true;
+        }
+        const nums = daily.map(d => d?.precip).filter(v => typeof v === 'number' && !Number.isNaN(v));
+        return nums.length > 0 && nums.every(v => v >= 0 && v <= 1) && nums.some(v => v > 0 && v < 1);
+    };
+
+    const asPercent = (value, isFraction = false) => {
         if (typeof value !== 'number' || Number.isNaN(value)) return null;
-        return value <= 1 ? Math.round(value * 100) : Math.round(value);
+        if (isFraction || (value > 0 && value < 1)) return Math.round(value * 100);
+        return Math.round(value);
     };
 
     // Pure evaluation shared in spirit with the backend engine node.
     const evaluateDaily = (daily, props) => {
         if (!Array.isArray(daily) || daily.length === 0) return { value: null, condition: false };
         const days = Math.max(1, Math.min(5, props.forecastDays || 1));
-        const values = daily.slice(0, days).map(d => asPercent(d.precip)).filter(v => v !== null);
+        const fractionScale = isFractionScale(daily);
+        const values = daily.slice(0, days)
+            .map(d => asPercent(d?.precip !== undefined ? d.precip : d?.pop, fractionScale))
+            .filter(v => v !== null);
         if (values.length === 0) return { value: null, condition: false };
         const value = Math.max(...values);
         let condition = value >= props.precipThreshold;
@@ -79,11 +92,19 @@
             return { value: null, condition: false };
         }
         const nowMs = Date.now();
-        const cutoff = nowMs + Math.max(1, Math.min(48, props.hourlyWindowHours || 24)) * 3600 * 1000;
+        const dayOffset = Math.max(0, Number(props.hourlyDayOffset ?? hourly.dayOffset) || 0);
+        let windowStartMs = nowMs;
+        if (dayOffset > 0) {
+            const startDate = new Date(nowMs);
+            startDate.setHours(0, 0, 0, 0);
+            startDate.setDate(startDate.getDate() + dayOffset);
+            windowStartMs = startDate.getTime();
+        }
+        const cutoff = windowStartMs + Math.max(1, Math.min(48, props.hourlyWindowHours || 24)) * 3600 * 1000;
         const values = hourly.hours
             .filter(h => {
                 const t = Date.parse(h.time);
-                return !Number.isNaN(t) && t >= nowMs && t < cutoff;
+                return !Number.isNaN(t) && t >= windowStartMs && t < cutoff;
             })
             .map(h => (typeof h.probability === 'number' ? h.probability : null))
             .filter(v => v !== null);
@@ -180,21 +201,25 @@
     // -------------------------------------------------------------------------
     function ForecastLogicNodeComponent({ data, emit }) {
         const [state, setState] = useState({ ...data.properties });
-        const [daily, setDaily] = useState(null);
-        const [hourly, setHourly] = useState(null);
         const [evalResults, setEvalResults] = useState({});
+        const dailyRef = useRef(null);
+        const hourlyRef = useRef(null);
 
         const evaluate = (props, dailyData, hourlyData) => {
-            const results = {};
+            const results = { daily: false, hourly: false };
             if (props.dailyEnabled) {
                 const r = evaluateDaily(dailyData, props);
                 results.daily = r.condition;
                 data.properties._lastDailyPrecip = r.value;
+            } else {
+                data.properties._lastDailyPrecip = null;
             }
             if (props.hourlyEnabled) {
                 const r = evaluateHourly(hourlyData, props);
                 results.hourly = r.condition;
                 data.properties._lastHourlyPrecip = r.value;
+            } else {
+                data.properties._lastHourlyPrecip = null;
             }
             const enabled = [];
             if (props.dailyEnabled) enabled.push(!!results.daily);
@@ -203,38 +228,46 @@
                 ? (enabled.length > 0 && enabled.every(r => r))
                 : enabled.some(r => r);
             setEvalResults(results);
+            setState({ ...data.properties });
             data.properties._lastEval = results;
             if (data.changeCallback) data.changeCallback();
         };
 
         useEffect(() => {
             const onForecast = (forecastData) => {
-                setDaily(forecastData);
-                evaluate(state, forecastData, hourly);
+                if (!Array.isArray(forecastData)) return;
+                dailyRef.current = forecastData;
+                evaluate(data.properties, dailyRef.current, hourlyRef.current);
             };
             const onHourlyRain = (hourlyData) => {
-                setHourly(hourlyData);
-                evaluate(state, daily, hourlyData);
+                if (!hourlyData || hourlyData.error || !Array.isArray(hourlyData.hours)) return;
+                // Ignore hourly payloads requested for a different day (e.g. from the 5-Day Forecast panel).
+                const expectedOffset = Number(data.properties.hourlyDayOffset) || 0;
+                if (hourlyData.dayOffset !== undefined && Number(hourlyData.dayOffset) !== expectedOffset) {
+                    return;
+                }
+                hourlyRef.current = hourlyData;
+                evaluate(data.properties, dailyRef.current, hourlyRef.current);
             };
             socket.on('forecast-update', onForecast);
             socket.on('hourly-rain-update', onHourlyRain);
             socket.emit('request-forecast');
-            socket.emit('request-hourly-rain', { dayOffset: data.properties.hourlyDayOffset || 0 });
+            socket.emit('request-hourly-rain', { dayOffset: Number(data.properties.hourlyDayOffset) || 0 });
             return () => {
                 socket.off('forecast-update', onForecast);
                 socket.off('hourly-rain-update', onHourlyRain);
             };
             // eslint-disable-next-line react-hooks/exhaustive-deps
-        }, []);
+        }, [data]);
 
         const updateProperty = (key, value) => {
-            const newState = { ...state, [key]: value };
-            setState(newState);
             data.properties[key] = value;
+            setState({ ...data.properties });
             if (key === 'hourlyDayOffset') {
-                socket.emit('request-hourly-rain', { dayOffset: value });
+                hourlyRef.current = null;
+                socket.emit('request-hourly-rain', { dayOffset: Number(value) || 0 });
             }
-            evaluate(newState, daily, hourly);
+            evaluate(data.properties, dailyRef.current, hourlyRef.current);
         };
 
         const rowStyle = { display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' };
