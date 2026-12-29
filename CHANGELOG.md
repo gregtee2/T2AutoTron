@@ -1,3 +1,7 @@
+## [2.1.282] - 2026-12-29
+### Fixed
+- **Weather history on HA Add-on (Ingress):** Made `apiUrl()` idempotent and removed redundant `apiUrl()` calls inside `authFetch()` in `WeatherHistoryViewer.jsx` and `ForecastPanel.jsx` so requests under `/api/hassio_ingress/<token>` are no longer double-prefixed (fixes 404 in the Station History viewer on the HA add-on).
+
 ## [2.1.281] - 2026-12-29
 ### Added
 - **Station weather history:** Save Ambient Weather readings as daily NDJSON files with persisted hourly/daily summaries, historical backfill, a history API, live socket updates, and a uPlot viewer in the 5-Day Forecast panel. Open-Meteo data is marked as fallback.

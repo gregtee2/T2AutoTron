@@ -238,7 +238,7 @@ export function ForecastPanel({ dockSlotRef }) {
                     fields: 'hourlyrainin,baromrelin',
                     maxPoints: '1000'
                 });
-                const res = await authFetch(apiUrl(`/api/weather-history?${params}`));
+                const res = await authFetch(`/api/weather-history?${params}`);
                 if (res.ok && !cancelled) {
                     const data = await res.json();
                     setMiniHistory(Array.isArray(data.points) ? data.points : []);

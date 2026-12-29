@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import { socket } from '../socket';
-import { apiUrl } from '../utils/apiBase';
 import { authFetch } from '../auth/authClient';
 import './WeatherHistoryViewer.css';
 
@@ -151,7 +150,7 @@ export function WeatherHistoryViewer({ onClose }) {
         let startMs;
         if (def.ms === null) {
             try {
-                const res = await authFetch(apiUrl('/api/weather-history/range'));
+                const res = await authFetch('/api/weather-history/range');
                 if (res.ok) {
                     const data = await res.json();
                     startMs = data.first || endMs - 30 * 24 * 60 * 60 * 1000;
@@ -173,7 +172,7 @@ export function WeatherHistoryViewer({ onClose }) {
                 fields: ALL_FIELDS.join(','),
                 maxPoints: '1000'
             });
-            const res = await authFetch(apiUrl(`/api/weather-history?${params}`));
+            const res = await authFetch(`/api/weather-history?${params}`);
             if (!res.ok) throw new Error(`History request failed (${res.status})`);
             const data = await res.json();
             setPoints(Array.isArray(data.points) ? data.points : []);
@@ -200,7 +199,7 @@ export function WeatherHistoryViewer({ onClose }) {
     }, [onClose]);
 
     useEffect(() => {
-        authFetch(apiUrl('/api/weather-history/fields'))
+        authFetch('/api/weather-history/fields')
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
                 if (Array.isArray(data?.fields)) {
