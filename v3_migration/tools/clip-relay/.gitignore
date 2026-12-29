@@ -1,0 +1,3 @@
+# Relay runtime state — never commit tokens or local clip drops
+__pycache__/
+clip_relay_config.json

@@ -1,3 +1,10 @@
+## [2.1.277] - 2026-12-28
+### Added
+- Forecast Logic node (browser + backend engine): precipitation-probability thresholds from the 5-Day Forecast panel's data sources (daily max over N days, hourly max over the next N hours).
+- Rain Suspend node (browser + backend engine): latches a suspension for N days/hours on rain or forecast-hold rising edges; backend persists the suspension to disk across restarts.
+- Insert Clip: Dock tray for agent-authored graph fragments, pasted as disconnected islands. Desktop clip relay (tools/clip-relay) + Pi-side poller with shared validation; add-on options clip_relay_url / clip_relay_token.
+- Node catalog generator and fragment validator (tools/) as the authoring-time source of truth for agent-built clips.
+
 ## [2.1.267] - 2026-09-23
 ### Added
 - Station Schedule rows: days, start and end time, speakers, station, volume, and announcement volume, sent to Audio Output through a single Program wire.

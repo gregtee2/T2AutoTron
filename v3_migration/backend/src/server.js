@@ -1235,6 +1235,10 @@ app.use('/api/cameras', cameraRoutes);
 const engineRoutes = require('./api/routes/engineRoutes');
 app.use('/api/engine', engineRoutes);
 
+// Agent clip tray (validated fragments from the desktop clip relay)
+const clipRoutes = require('./api/routes/clipRoutes');
+app.use('/api/engine', clipRoutes);
+
 // Stock price routes (Yahoo Finance proxy for StockPriceNode)
 const stockRoutes = require('./api/routes/stockRoutes');
 app.use('/api/stock', stockRoutes);
@@ -1368,6 +1372,14 @@ async function initializeModules(deviceService) {
   } catch (error) {
     console.error('[Engine] Initialization error:', error.message);
     debug('Backend engine initialization failed:', error.message);
+  }
+
+  // Start the desktop clip relay poller (no-op unless CLIP_RELAY_URL is set)
+  try {
+    const { startPoller } = require('./services/clipRelay');
+    startPoller();
+  } catch (error) {
+    console.warn('[ClipRelay] Failed to start poller:', error.message);
   }
 }
 

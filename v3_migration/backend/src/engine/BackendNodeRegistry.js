@@ -108,6 +108,8 @@ class BackendNodeRegistry {
       // Weather nodes
       'Weather Logic': 'WeatherLogicNode',
       'Weather': 'WeatherLogicNode',
+      'Forecast Logic': 'ForecastLogicNode',
+      'Rain Suspend': 'RainSuspendNode',
       
       // Logic nodes
       'AND': 'ANDNode',

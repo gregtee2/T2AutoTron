@@ -1,0 +1,199 @@
+{
+  "fragment": {
+    "id": "sprinkler-rain-hold-sample",
+    "description": "Sample agent-authored fragment: run sprinklers Tue/Thu/Sat 5:00-6:00 AM, hold when rain is forecast >70%, and suspend for 3 days after rain. Generated from node-catalog.json; every label/socket below exists in both the frontend plugin and backend engine layers.",
+    "request": "Fire sprinklers on certain days at a certain time, hold if rain is forecast >70%, and suspend for N days after rain.",
+    "parameters": {
+      "wateringDays": "Tue/Thu/Sat — Day of Week Comparison only supports single day, contiguous range, or all; this sample chains three single-day nodes with an OR gate. A multi-day-set node would simplify this.",
+      "wateringWindow": "05:00 AM to 06:00 AM",
+      "rainHold": "Forecast Logic: daily max precip over 1 day >= 70% OR next-24h hourly precip >= 70% (all output) feeds Rain Suspend 'hold' and (via Logic Operations 'inverse') gates the AND.",
+      "rainDetection": "Weather Logic hourly_rain >= 0.10 in feeds Rain Suspend 'rain'.",
+      "suspendDays": 3,
+      "suspendTrigger": "Rain Suspend triggerMode 'either' — latches on rain OR forecast hold, rising edge only; backend node persists suspendUntil to disk."
+    },
+    "gaps": [],
+    "assumptions": [
+      "The sprinkler valve entity id (e.g. ha_valve.sprinklers) is a PLACEHOLDER — replace selectedDeviceIds with a real device from get_device_inventory before use.",
+      "HA Generic Device triggerMode 'Follow' means the valve follows the trigger level: true = open during the window, false = closed. Verify against your valve's Follow semantics before deploying.",
+      "Time of Day state is true from 05:00 until 06:00 (start_enabled + stop_enabled).",
+      "Debug nodes are included so the chain is observable; remove them before production use."
+    ]
+  },
+  "nodes": [
+    {
+      "id": "sprinkler-dow-tue",
+      "label": "Day of Week Comparison",
+      "position": { "x": -1200, "y": 0 },
+      "data": {
+        "id": "sprinkler-dow-tue",
+        "label": "Day of Week Comparison",
+        "properties": { "mode": "single", "singleDay": 2, "startDay": 1, "endDay": 5, "debug": false }
+      }
+    },
+    {
+      "id": "sprinkler-dow-thu",
+      "label": "Day of Week Comparison",
+      "position": { "x": -1200, "y": 160 },
+      "data": {
+        "id": "sprinkler-dow-thu",
+        "label": "Day of Week Comparison",
+        "properties": { "mode": "single", "singleDay": 4, "startDay": 1, "endDay": 5, "debug": false }
+      }
+    },
+    {
+      "id": "sprinkler-dow-sat",
+      "label": "Day of Week Comparison",
+      "position": { "x": -1200, "y": 320 },
+      "data": {
+        "id": "sprinkler-dow-sat",
+        "label": "Day of Week Comparison",
+        "properties": { "mode": "single", "singleDay": 6, "startDay": 1, "endDay": 5, "debug": false }
+      }
+    },
+    {
+      "id": "sprinkler-days-or",
+      "label": "OR Gate",
+      "position": { "x": -900, "y": 160 },
+      "data": {
+        "id": "sprinkler-days-or",
+        "label": "OR Gate",
+        "properties": { "inputCount": 3, "pulseMode": false }
+      }
+    },
+    {
+      "id": "sprinkler-window",
+      "label": "Time of Day",
+      "position": { "x": -900, "y": -240 },
+      "data": {
+        "id": "sprinkler-window",
+        "label": "Time of Day",
+        "properties": {
+          "customName": "Sprinkler window 5-6 AM",
+          "start_hour": 5, "start_minute": 0, "start_ampm": "AM", "start_enabled": true,
+          "stop_hour": 6, "stop_minute": 0, "stop_ampm": "AM", "stop_enabled": true,
+          "cycle_hour": 4, "cycle_minute": 45, "cycle_ampm": "AM", "cycle_duration": 10, "cycle_enabled": false,
+          "timezone": "America/Los_Angeles",
+          "debug": false, "pulseMode": false
+        }
+      }
+    },
+    {
+      "id": "sprinkler-weather",
+      "label": "Weather Logic",
+      "position": { "x": -900, "y": 480 },
+      "data": {
+        "id": "sprinkler-weather",
+        "label": "Weather Logic",
+        "properties": {
+          "solarEnabled": false, "solarThresholdHigh": 750, "solarThresholdLow": 500, "solarInvert": false, "solarLabel": "Solar",
+          "tempEnabled": false, "tempThresholdHigh": 80, "tempThresholdLow": 60, "tempInvert": false, "tempLabel": "Temp",
+          "humidityEnabled": false, "humidityThresholdHigh": 70, "humidityThresholdLow": 30, "humidityInvert": false, "humidityLabel": "Humidity",
+          "windEnabled": false, "windThresholdHigh": 15, "windThresholdLow": 5, "windInvert": false, "windLabel": "Wind",
+          "hourlyRainEnabled": true, "hourlyRainThreshold": 0.1, "hourlyRainInvert": false, "hourlyRainLabel": "Rate Per Hour",
+          "eventRainEnabled": false, "eventRainThreshold": 0.1, "eventRainInvert": false, "eventRainLabel": "Event Rain",
+          "dailyRainEnabled": false, "dailyRainThreshold": 0.1, "dailyRainInvert": false, "dailyRainLabel": "Daily Rain",
+          "logicType": "OR", "hysteresis": 5
+        }
+      }
+    },
+    {
+      "id": "sprinkler-forecast",
+      "label": "Forecast Logic",
+      "position": { "x": -900, "y": 640 },
+      "data": {
+        "id": "sprinkler-forecast",
+        "label": "Forecast Logic",
+        "properties": {
+          "dailyEnabled": true, "forecastDays": 1, "precipThreshold": 70, "precipInvert": false,
+          "hourlyEnabled": true, "hourlyWindowHours": 24, "hourlyThreshold": 70, "hourlyInvert": false,
+          "hourlyDayOffset": 0, "logicType": "OR", "debug": false
+        }
+      }
+    },
+    {
+      "id": "sprinkler-no-hold",
+      "label": "Logic Operations",
+      "position": { "x": -600, "y": 480 },
+      "data": {
+        "id": "sprinkler-no-hold",
+        "label": "Logic Operations",
+        "properties": {
+          "mode": "AND",
+          "inputCount": 1,
+          "compareInputIndex": -1,
+          "compareOperator": ">",
+          "compareThreshold": 80,
+          "setVariable": ""
+        }
+      }
+    },
+    {
+      "id": "sprinkler-suspend",
+      "label": "Rain Suspend",
+      "position": { "x": -600, "y": 640 },
+      "data": {
+        "id": "sprinkler-suspend",
+        "label": "Rain Suspend",
+        "properties": {
+          "suspendDays": 3,
+          "suspendHours": 0,
+          "triggerMode": "either",
+          "suspendUntil": null,
+          "debug": false
+        }
+      }
+    },
+    {
+      "id": "sprinkler-allow",
+      "label": "AND Gate",
+      "position": { "x": -300, "y": 160 },
+      "data": {
+        "id": "sprinkler-allow",
+        "label": "AND Gate",
+        "properties": { "inputCount": 4, "pulseMode": false }
+      }
+    },
+    {
+      "id": "sprinkler-valve",
+      "label": "HA Generic Device",
+      "position": { "x": 0, "y": 160 },
+      "data": {
+        "id": "sprinkler-valve",
+        "label": "HA Generic Device",
+        "properties": {
+          "selectedDeviceIds": ["ha_valve.sprinklers"],
+          "selectedDeviceNames": ["Sprinklers (PLACEHOLDER — set a real valve id)"],
+          "status": "Initializing...",
+          "haConnected": false, "haWsConnected": false, "debug": false,
+          "transitionTime": 1000, "filterType": "Valve",
+          "triggerMode": "Follow", "customTitle": "Sprinklers", "enforceState": false
+        }
+      }
+    },
+    {
+      "id": "sprinkler-debug",
+      "label": "Debug",
+      "position": { "x": 0, "y": 360 },
+      "data": {
+        "id": "sprinkler-debug",
+        "label": "Debug",
+        "properties": { "name": "Sprinkler allow", "toConsole": true, "maxHistory": 10, "enabled": true, "history": [], "messageCount": 0 }
+      }
+    }
+  ],
+  "connections": [
+    { "id": "c-dow-tue-or", "source": "sprinkler-dow-tue", "target": "sprinkler-days-or", "sourceOutput": "isInRange", "targetInput": "in0" },
+    { "id": "c-dow-thu-or", "source": "sprinkler-dow-thu", "target": "sprinkler-days-or", "sourceOutput": "isInRange", "targetInput": "in1" },
+    { "id": "c-dow-sat-or", "source": "sprinkler-dow-sat", "target": "sprinkler-days-or", "sourceOutput": "isInRange", "targetInput": "in2" },
+    { "id": "c-or-allow", "source": "sprinkler-days-or", "target": "sprinkler-allow", "sourceOutput": "result", "targetInput": "in0" },
+    { "id": "c-window-allow", "source": "sprinkler-window", "target": "sprinkler-allow", "sourceOutput": "state", "targetInput": "in1" },
+    { "id": "c-forecast-not", "source": "sprinkler-forecast", "target": "sprinkler-no-hold", "sourceOutput": "all", "targetInput": "in0" },
+    { "id": "c-not-allow", "source": "sprinkler-no-hold", "target": "sprinkler-allow", "sourceOutput": "inverse", "targetInput": "in2" },
+    { "id": "c-weather-suspend", "source": "sprinkler-weather", "target": "sprinkler-suspend", "sourceOutput": "hourly_rain", "targetInput": "rain" },
+    { "id": "c-forecast-suspend", "source": "sprinkler-forecast", "target": "sprinkler-suspend", "sourceOutput": "all", "targetInput": "hold" },
+    { "id": "c-suspend-allow", "source": "sprinkler-suspend", "target": "sprinkler-allow", "sourceOutput": "allow", "targetInput": "in3" },
+    { "id": "c-allow-valve", "source": "sprinkler-allow", "target": "sprinkler-valve", "sourceOutput": "result", "targetInput": "trigger" },
+    { "id": "c-allow-debug", "source": "sprinkler-allow", "target": "sprinkler-debug", "sourceOutput": "result", "targetInput": "input" }
+  ],
+  "viewport": { "x": 0, "y": 0, "k": 1 }
+}

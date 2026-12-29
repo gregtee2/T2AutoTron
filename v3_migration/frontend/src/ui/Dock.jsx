@@ -13,12 +13,16 @@ import { authFetch } from '../auth/authClient';
 // Detect if running as HA add-on (via ingress path)
 const IS_HA_ADDON = window.location.pathname.includes('/api/hassio/ingress/');
 
-export function Dock({ onSave, onLoad, onLoadExample, onClear, onExport, onImport, hasUnsavedChanges, isMerged = false, onToggleMerged }) {
+export function Dock({ onSave, onLoad, onLoadExample, onClear, onExport, onImport, onPasteFragment, hasUnsavedChanges, isMerged = false, onToggleMerged }) {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [shortcutsOpen, setShortcutsOpen] = useState(false);
     const [serverGraphsOpen, setServerGraphsOpen] = useState(false);
     const [serverGraphs, setServerGraphs] = useState([]);
     const [loadingGraphs, setLoadingGraphs] = useState(false);
+    const [clipsOpen, setClipsOpen] = useState(false);
+    const [clips, setClips] = useState([]);
+    const [loadingClips, setLoadingClips] = useState(false);
+    const [clipStatus, setClipStatus] = useState(null);
     const [checkingUpdate, setCheckingUpdate] = useState(false);
     const [checkingPlugins, setCheckingPlugins] = useState(false);
     const [appVersion, setAppVersion] = useState(null);
@@ -268,6 +272,67 @@ export function Dock({ onSave, onLoad, onLoadExample, onClear, onExport, onImpor
         e.target.value = '';
     };
 
+    // ---- Insert Clip (agent-authored fragments) ----
+    const handleOpenClips = async () => {
+        setClipsOpen(true);
+        setLoadingClips(true);
+        try {
+            // Ask the Pi to poll the desktop relay first, then list the tray.
+            await authFetch('/api/engine/clips/refresh', { method: 'POST' }).catch(() => null);
+            const [clipsRes, statusRes] = await Promise.all([
+                authFetch('/api/engine/clips'),
+                authFetch('/api/engine/clips/status').catch(() => null)
+            ]);
+            if (clipsRes.ok) {
+                const data = await clipsRes.json();
+                setClips(data.clips || []);
+            } else {
+                setClips([]);
+                toast.error('Failed to load clips');
+            }
+            if (statusRes?.ok) setClipStatus(await statusRes.json());
+        } catch (err) {
+            console.error('Failed to fetch clips:', err);
+            toast.error('Failed to connect to server');
+        } finally {
+            setLoadingClips(false);
+        }
+    };
+
+    const handlePasteClip = async (clip) => {
+        try {
+            const response = await authFetch(`/api/engine/clips/${encodeURIComponent(clip.name)}`);
+            if (!response.ok) {
+                toast.error('Failed to load clip');
+                return;
+            }
+            const data = await response.json();
+            if (data.fragment && onPasteFragment) {
+                await onPasteFragment(data.fragment);
+                setClipsOpen(false);
+            }
+        } catch (err) {
+            console.error('Failed to paste clip:', err);
+            toast.error('Failed to paste clip');
+        }
+    };
+
+    const handleDeleteClip = async (clip, e) => {
+        e.stopPropagation();
+        try {
+            const response = await authFetch(`/api/engine/clips/${encodeURIComponent(clip.name)}`, { method: 'DELETE' });
+            if (response.ok) {
+                setClips(prev => prev.filter(c => c.name !== clip.name));
+                toast.success(`Removed clip: ${clip.name}`);
+            } else {
+                toast.error('Failed to remove clip');
+            }
+        } catch (err) {
+            console.error('Failed to delete clip:', err);
+            toast.error('Failed to remove clip');
+        }
+    };
+
     // Open server graphs modal and fetch list
     const handleOpenServerGraphs = async () => {
         setServerGraphsOpen(true);
@@ -480,6 +545,7 @@ export function Dock({ onSave, onLoad, onLoadExample, onClear, onExport, onImpor
                         <button onClick={handleOpenServerGraphs} className="dock-btn" title="Load a saved graph from the server">📁 Saved Graphs</button>
                         <button onClick={onLoadExample} className="dock-btn" title="Load a starter graph to see how things work">📚 Load Example</button>
                         <button onClick={handleImportClick} className="dock-btn">📂 Import File</button>
+                        <button onClick={handleOpenClips} className="dock-btn" title="Paste an agent-authored clip as a disconnected node group">📋 Insert Clip</button>
                         <button onClick={onExport} className="dock-btn" title="Download current graph as JSON file to your computer">📥 Download Graph</button>
                         <button onClick={onClear} className="dock-btn">🗑️ Clear</button>
                         <button 
@@ -680,6 +746,78 @@ export function Dock({ onSave, onLoad, onLoadExample, onClear, onExport, onImpor
                 isOpen={shortcutsOpen}
                 onClose={() => setShortcutsOpen(false)}
             />
+
+            {/* Insert Clip Modal — agent-authored fragments, pasted as islands */}
+            {clipsOpen && (
+                <div className="modal-overlay" onClick={() => setClipsOpen(false)}>
+                    <div className="modal server-graphs-modal" onClick={e => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2>📋 Insert Clip</h2>
+                            <button className="modal-close" onClick={() => setClipsOpen(false)}>×</button>
+                        </div>
+                        <div className="modal-body">
+                            <p style={{ fontSize: '0.9em', opacity: 0.75, marginTop: 0 }}>
+                                Clips are agent-built node groups pulled from the desktop relay.
+                                Pasting drops them as a <b>disconnected island</b> — nothing is wired into
+                                your live graph until you connect it yourself.
+                            </p>
+                            {clipStatus && !clipStatus.relayConfigured && (
+                                <p style={{ fontSize: '0.9em', color: '#d4a054' }}>
+                                    ⚠️ Clip relay is not configured (set clip_relay_url / clip_relay_token
+                                    in the add-on options). You can still submit clips directly to the Pi.
+                                </p>
+                            )}
+                            {loadingClips ? (
+                                <div className="loading-message">Checking relay for new clips...</div>
+                            ) : clips.length === 0 ? (
+                                <div className="empty-message">
+                                    <p>No clips in the tray.</p>
+                                    <p style={{ fontSize: '0.9em', opacity: 0.7 }}>
+                                        Ask an agent to build a clip — it lands here after the next relay poll.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="graphs-list">
+                                    {clips.map((clip) => (
+                                        <div key={clip.name} className="graph-item" style={{ display: 'block' }}>
+                                            <div
+                                                className="graph-info"
+                                                onClick={() => handlePasteClip(clip)}
+                                                title="Click to paste this clip as a disconnected node group"
+                                            >
+                                                <span className="graph-name">
+                                                    {clip.summary?.title || clip.name}
+                                                </span>
+                                                <span className="graph-date">
+                                                    {clip.summary?.nodeCount ?? '?'} nodes · {clip.summary?.connectionCount ?? '?'} wires
+                                                    {clip.modified ? ` · ${new Date(clip.modified).toLocaleDateString()}` : ''}
+                                                </span>
+                                            </div>
+                                            {clip.summary?.description && (
+                                                <div style={{ fontSize: '0.85em', opacity: 0.8, padding: '0 8px 6px' }}>
+                                                    {clip.summary.description}
+                                                </div>
+                                            )}
+                                            {(clip.summary?.gaps || []).length > 0 && (
+                                                <div style={{ fontSize: '0.85em', color: '#d4a054', padding: '0 8px 6px' }}>
+                                                    ⚠️ {clip.summary.gaps.length} known gap(s) — see clip metadata before wiring.
+                                                </div>
+                                            )}
+                                            <button
+                                                className="graph-download-btn"
+                                                onClick={(e) => handleDeleteClip(clip, e)}
+                                                title="Remove this clip from the tray"
+                                            >
+                                                🗑️
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Server Graphs Modal */}
             {serverGraphsOpen && (

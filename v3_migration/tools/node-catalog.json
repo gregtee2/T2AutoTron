@@ -1,0 +1,2612 @@
+{
+  "generatedAt": "2026-12-29T05:43:34.670Z",
+  "generatedBy": "v3_migration/tools/generate-node-catalog.js",
+  "graphFormat": {
+    "description": "A graph is { nodes, connections, viewport }. Each node is { id, label, position, data: { id, label, properties } }. Identity is by label string; connections reference source/target node ids and socket keys.",
+    "nodeShape": {
+      "id": "<unique string>",
+      "label": "<catalog label, exact>",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "id": "<same as node id>",
+        "label": "<same as node label>",
+        "properties": {
+          "<property>": "<value>"
+        }
+      }
+    },
+    "connectionShape": {
+      "id": "<unique string>",
+      "source": "<source node id>",
+      "target": "<target node id>",
+      "sourceOutput": "<output socket key>",
+      "targetInput": "<input socket key>"
+    }
+  },
+  "counts": {
+    "total": 66,
+    "backendSupported": 61,
+    "frontendOnly": 5
+  },
+  "nodes": [
+    {
+      "label": "All-in-One Color Control",
+      "pluginFile": "AllInOneColorNode.js",
+      "backendClass": "AllInOneColorNode",
+      "backendSupported": true,
+      "backendFile": "AdditionalNodes.js",
+      "inputs": [
+        {
+          "key": "hsv_in",
+          "type": "object",
+          "label": "HSV In"
+        },
+        {
+          "key": "scene_hsv",
+          "type": "object",
+          "label": "Scene HSV"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "hsv_out",
+          "type": "object",
+          "label": "HSV Info"
+        }
+      ],
+      "properties": {
+        "red": 128,
+        "green": 128,
+        "blue": 128,
+        "temperature": 0,
+        "tint": 0,
+        "kelvin": 5500,
+        "saturation": 50,
+        "brightness": 128,
+        "transitionTime": 0,
+        "enableAutoTrigger": false,
+        "autoInterval": 5000,
+        "showPalette": true,
+        "activeMode": "color"
+      }
+    },
+    {
+      "label": "AND Gate",
+      "pluginFile": "AndNode.js",
+      "backendClass": "ANDGateNode",
+      "backendSupported": true,
+      "backendFile": "LogicNodes.js",
+      "inputs": [
+        {
+          "key": "in0",
+          "type": "boolean",
+          "label": "Input 1",
+          "note": "Input count is set by inputCount property (2-8); fragment must set inputCount and use in0..inN-1."
+        },
+        {
+          "key": "in1",
+          "type": "boolean",
+          "label": "Input 2",
+          "note": "Input count is set by inputCount property (2-8); fragment must set inputCount and use in0..inN-1."
+        }
+      ],
+      "outputs": [
+        {
+          "key": "result",
+          "type": "boolean",
+          "label": "Result"
+        }
+      ],
+      "properties": {
+        "inputCount": 2,
+        "pulseMode": false
+      }
+    },
+    {
+      "label": "Audio Output",
+      "pluginFile": "TTSAnnouncementNode.js",
+      "backendClass": "TTSAnnouncementNode",
+      "backendSupported": true,
+      "backendFile": "HADeviceNodes.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "any",
+          "label": "Trigger"
+        },
+        {
+          "key": "message",
+          "type": "any",
+          "label": "Message"
+        },
+        {
+          "key": "streamUrl",
+          "type": "any",
+          "label": "Stream URL"
+        },
+        {
+          "key": "program",
+          "type": "any",
+          "label": "Program"
+        },
+        {
+          "key": "inputKey",
+          "type": "any",
+          "label": "🔊 ${shortName}"
+        },
+        {
+          "key": "inputKey",
+          "type": "any",
+          "label": "▶️ ${shortName}"
+        },
+        {
+          "key": "inputKey",
+          "type": "any",
+          "label": "📻 ${shortName}"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "success",
+          "type": "any",
+          "label": "Success"
+        },
+        {
+          "key": "streaming",
+          "type": "any",
+          "label": "Streaming"
+        }
+      ],
+      "properties": {
+        "mediaPlayerIds": [],
+        "mediaPlayerId": "",
+        "ttsEnabledSpeakers": {},
+        "message": "Hello, this is a test announcement",
+        "ttsService": "tts/speak",
+        "ttsEntityId": "",
+        "elevenLabsVoiceId": "",
+        "elevenLabsVoiceName": "",
+        "chatterboxVoiceId": "",
+        "chatterboxVoiceName": "",
+        "lastResult": null,
+        "stations": "[...DEFAULT_STATIONS]",
+        "selectedStation": 0,
+        "speakerStations": {},
+        "speakerCustomUrls": {},
+        "customStreamUrl": "",
+        "streamVolume": 50,
+        "speakerVolumes": {},
+        "linkVolumes": false,
+        "isStreaming": false,
+        "streamEnabled": false,
+        "resumeDelay": 500,
+        "wasStreamingBeforeTTS": false,
+        "duckMode": false,
+        "duckVolumePercent": 25,
+        "preDuckVolumes": {},
+        "stoppedSpeakerIds": [],
+        "duckedSpeakerIds": [],
+        "useMixerMode": false,
+        "mixerStreamUrl": "",
+        "ttsVolume": 75,
+        "quietHoursEnabled": false,
+        "quietHoursStart": 23,
+        "quietHoursEnd": 7,
+        "showSpeakerInputs": false
+      }
+    },
+    {
+      "label": "Backdrop",
+      "pluginFile": "BackdropNode.js",
+      "backendClass": null,
+      "backendSupported": false,
+      "backendFile": null,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "title": "Group",
+        "colorIndex": 0,
+        "customColor": null,
+        "fontSize": 16,
+        "width": 400,
+        "height": 300,
+        "capturedNodes": [],
+        "locked": false
+      }
+    },
+    {
+      "label": "Change",
+      "pluginFile": "ChangeNode.js",
+      "backendClass": "ChangeNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [
+        {
+          "key": "input",
+          "type": "any",
+          "label": "Input"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "output",
+          "type": "any",
+          "label": "Output"
+        }
+      ],
+      "properties": {
+        "action": "passthrough",
+        "value": 0,
+        "valueType": "number",
+        "inMin": 0,
+        "inMax": 100,
+        "outMin": 0,
+        "outMax": 255,
+        "clampMin": 0,
+        "clampMax": 100,
+        "scalePercent": 100,
+        "lastInput": null,
+        "lastOutput": null,
+        "processCount": 0,
+        "debug": false
+      }
+    },
+    {
+      "label": "Combine",
+      "pluginFile": "CombineNode.js",
+      "backendClass": "CombineNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [
+        {
+          "key": "in1",
+          "type": "any",
+          "label": "Input 1"
+        },
+        {
+          "key": "in2",
+          "type": "any",
+          "label": "Input 2"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "output",
+          "type": "any",
+          "label": "Output"
+        }
+      ],
+      "properties": {
+        "inputCount": 2,
+        "mode": "priority",
+        "lastActiveInput": null,
+        "lastValue": null
+      }
+    },
+    {
+      "label": "Comparison",
+      "pluginFile": "ComparisonNode.js",
+      "backendClass": "ComparisonNode",
+      "backendSupported": true,
+      "backendFile": "AdditionalNodes.js",
+      "inputs": [
+        {
+          "key": "in",
+          "type": "any",
+          "label": "Input"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "result",
+          "type": "boolean",
+          "label": "Result"
+        }
+      ],
+      "properties": {
+        "operator": "=",
+        "compareValue": ""
+      }
+    },
+    {
+      "label": "Conditional Integer Output",
+      "pluginFile": "ConditionalIntegerOutputNode.js",
+      "backendClass": "ConditionalIntegerOutputNode",
+      "backendSupported": true,
+      "backendFile": "AdditionalNodes.js",
+      "inputs": [
+        {
+          "key": "a",
+          "type": "any",
+          "label": "A (Bool)"
+        },
+        {
+          "key": "b",
+          "type": "any",
+          "label": "B (Int)"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "out",
+          "type": "any",
+          "label": "Out"
+        }
+      ],
+      "properties": {
+        "debug": false
+      }
+    },
+    {
+      "label": "Conditional Switch",
+      "pluginFile": "ConditionalSwitchNode.js",
+      "backendClass": "ConditionalSwitchNode",
+      "backendSupported": true,
+      "backendFile": "AdditionalNodes.js",
+      "inputs": [
+        {
+          "key": "select",
+          "type": "any",
+          "label": "Select"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "out",
+          "type": "any",
+          "label": "Out"
+        }
+      ],
+      "properties": {
+        "numberOfInputs": 4,
+        "clampSelect": true,
+        "debug": false
+      }
+    },
+    {
+      "label": "Counter",
+      "pluginFile": "CounterNode.js",
+      "backendClass": "CounterNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "any",
+          "label": "Trigger"
+        },
+        {
+          "key": "reset",
+          "type": "boolean",
+          "label": "Reset"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "count",
+          "type": "number",
+          "label": "Count"
+        },
+        {
+          "key": "threshold",
+          "type": "boolean",
+          "label": "Threshold"
+        }
+      ],
+      "properties": {
+        "count": 0,
+        "initial": 0,
+        "step": 1,
+        "threshold": 10,
+        "autoReset": false,
+        "thresholdReached": false,
+        "lastTriggerValue": false,
+        "debug": false
+      }
+    },
+    {
+      "label": "Date Comparison",
+      "pluginFile": "DateComparisonNode.js",
+      "backendClass": "DateComparisonNode",
+      "backendSupported": true,
+      "backendFile": "AdditionalNodes.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "isInRange",
+          "type": "boolean",
+          "label": "Is In Range"
+        }
+      ],
+      "properties": {
+        "useRange": false,
+        "month": 4,
+        "day": 17,
+        "startMonth": 4,
+        "startDay": 10,
+        "endMonth": 4,
+        "endDay": 20,
+        "debug": false
+      }
+    },
+    {
+      "label": "Day of Week Comparison",
+      "pluginFile": "DayOfWeekComparisonNode.js",
+      "backendClass": "DayOfWeekComparisonNode",
+      "backendSupported": true,
+      "backendFile": "AdditionalNodes.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "isInRange",
+          "type": "boolean",
+          "label": "IsInRange"
+        }
+      ],
+      "properties": {
+        "mode": "single",
+        "singleDay": 1,
+        "startDay": 1,
+        "endDay": 5,
+        "debug": false
+      }
+    },
+    {
+      "label": "Debug",
+      "pluginFile": "DebugNode.js",
+      "backendClass": "DebugNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [
+        {
+          "key": "input",
+          "type": "any",
+          "label": "Input"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "output",
+          "type": "any",
+          "label": "Output"
+        }
+      ],
+      "properties": {
+        "name": "",
+        "toConsole": false,
+        "maxHistory": 10,
+        "enabled": true,
+        "history": [],
+        "currentValue": null,
+        "messageCount": 0
+      }
+    },
+    {
+      "label": "Delay",
+      "pluginFile": "DelayNode.js",
+      "backendClass": "DelayNode",
+      "backendSupported": true,
+      "backendFile": "DelayNode.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "boolean",
+          "label": "Trigger"
+        },
+        {
+          "key": "value",
+          "type": "any",
+          "label": "Value"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "delayed",
+          "type": "boolean",
+          "label": "Delayed"
+        },
+        {
+          "key": "passthrough",
+          "type": "any",
+          "label": "Passthrough"
+        }
+      ],
+      "properties": {
+        "delayMs": 1000,
+        "delayValue": 1,
+        "delayUnit": "seconds",
+        "mode": "delay",
+        "randomPercent": 0,
+        "isActive": false,
+        "countdown": 0,
+        "lastInputValue": false,
+        "outputValue": false,
+        "passthroughValue": null,
+        "debug": false
+      }
+    },
+    {
+      "label": "Display",
+      "pluginFile": "DisplayNode.js",
+      "backendClass": null,
+      "backendSupported": false,
+      "backendFile": null,
+      "inputs": [
+        {
+          "key": "input",
+          "type": "any",
+          "label": "Input"
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "value": "Waiting for data..."
+      }
+    },
+    {
+      "label": "Edge Detector",
+      "pluginFile": "EdgeDetectorNode.js",
+      "backendClass": "EdgeDetectorNode",
+      "backendSupported": true,
+      "backendFile": "LogicNodes.js",
+      "inputs": [
+        {
+          "key": "input",
+          "type": "boolean",
+          "label": "Input"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "rising",
+          "type": "boolean",
+          "label": "Rising"
+        },
+        {
+          "key": "falling",
+          "type": "boolean",
+          "label": "Falling"
+        },
+        {
+          "key": "changed",
+          "type": "boolean",
+          "label": "Changed"
+        },
+        {
+          "key": "state",
+          "type": "boolean",
+          "label": "State"
+        }
+      ],
+      "properties": {
+        "lastInputState": null,
+        "risingEdge": false,
+        "fallingEdge": false,
+        "currentState": false,
+        "debug": false
+      }
+    },
+    {
+      "label": "Event Announcer",
+      "pluginFile": "UpcomingEventsNode.js",
+      "backendClass": null,
+      "backendSupported": false,
+      "backendFile": null,
+      "inputs": [
+        {
+          "key": "message",
+          "type": "any",
+          "label": "Message"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "trigger",
+          "type": "any",
+          "label": "Trigger"
+        },
+        {
+          "key": "messageOut",
+          "type": "any",
+          "label": "Message"
+        },
+        {
+          "key": "event",
+          "type": "any",
+          "label": "Event"
+        }
+      ],
+      "properties": {
+        "leadTime": 5,
+        "template": "action",
+        "announcedEvents": {},
+        "currentMessage": "",
+        "currentEvent": null,
+        "triggerActive": false,
+        "upcomingCount": 0,
+        "lastAdHocMessage": "",
+        "adHocCooldownUntil": 0,
+        "isAdHocActive": false,
+        "debug": false
+      }
+    },
+    {
+      "label": "Filter",
+      "pluginFile": "FilterNode.js",
+      "backendClass": "FilterNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [
+        {
+          "key": "input",
+          "type": "any",
+          "label": "Input"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "output",
+          "type": "any",
+          "label": "Output"
+        },
+        {
+          "key": "changed",
+          "type": "boolean",
+          "label": "Changed"
+        }
+      ],
+      "properties": {
+        "mode": "block",
+        "deadband": 0,
+        "rateMs": 1000,
+        "lastOutputTime": 0,
+        "passCount": 0,
+        "blockCount": 0,
+        "lastWasBlocked": false,
+        "debug": false
+      }
+    },
+    {
+      "label": "Forecast Logic",
+      "pluginFile": "ForecastLogicNode.js",
+      "backendClass": "ForecastLogicNode",
+      "backendSupported": true,
+      "backendFile": "ForecastNodes.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "all",
+          "type": "boolean",
+          "label": "All"
+        },
+        {
+          "key": "daily_rain",
+          "type": "boolean",
+          "label": "Daily Rain"
+        },
+        {
+          "key": "hourly_rain",
+          "type": "boolean",
+          "label": "Hourly Rain"
+        },
+        {
+          "key": "daily_precip",
+          "type": "number",
+          "label": "Daily Precip %"
+        },
+        {
+          "key": "hourly_precip",
+          "type": "number",
+          "label": "Hourly Precip %"
+        }
+      ],
+      "properties": {
+        "dailyEnabled": true,
+        "forecastDays": 1,
+        "precipThreshold": 70,
+        "precipInvert": false,
+        "hourlyEnabled": true,
+        "hourlyWindowHours": 24,
+        "hourlyThreshold": 70,
+        "hourlyInvert": false,
+        "hourlyDayOffset": 0,
+        "logicType": "OR",
+        "debug": false
+      }
+    },
+    {
+      "label": "HA Device Automation",
+      "pluginFile": "HADeviceAutomationNode.js",
+      "backendClass": "HADeviceAutomationNode",
+      "backendSupported": true,
+      "backendFile": "HADeviceNodes.js",
+      "inputs": [
+        {
+          "key": "device_state",
+          "type": "lightInfo",
+          "label": "Device State"
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "status": "Waiting for input data",
+        "debug": false,
+        "lastEntityType": "unknown",
+        "selectedFields": [],
+        "lastOutputValues": {},
+        "lastInputDeviceId": null
+      }
+    },
+    {
+      "label": "HA Device Field",
+      "pluginFile": "HADeviceFieldNode.js",
+      "backendClass": "HADeviceFieldNode",
+      "backendSupported": true,
+      "backendFile": "HADeviceNodes.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "value",
+          "type": "any",
+          "label": "Value"
+        }
+      ],
+      "properties": {
+        "deviceId": "",
+        "deviceName": "",
+        "field": "state",
+        "lastValue": null,
+        "filterType": "All",
+        "letterFilter": "All Letters",
+        "searchText": ""
+      }
+    },
+    {
+      "label": "HA Device State Display",
+      "pluginFile": "HADeviceStateDisplayNode.js",
+      "backendClass": "HADeviceStateDisplayNode",
+      "backendSupported": true,
+      "backendFile": "HADeviceNodes.js",
+      "inputs": [
+        {
+          "key": "device_state",
+          "type": "lightInfo",
+          "label": "Device State"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "device_state",
+          "type": "lightInfo",
+          "label": "Device State"
+        }
+      ],
+      "properties": {
+        "status": "Waiting for input data",
+        "debug": false,
+        "lastData": null
+      }
+    },
+    {
+      "label": "HA Device State Output",
+      "pluginFile": "HADeviceStateOutputNode.js",
+      "backendClass": "HADeviceStateOutputNode",
+      "backendSupported": true,
+      "backendFile": "HADeviceNodes.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "device_state",
+          "type": "lightInfo",
+          "label": "Device State"
+        },
+        {
+          "key": "is_active",
+          "type": "boolean",
+          "label": "Open / On"
+        }
+      ],
+      "properties": {
+        "selectedDeviceId": null,
+        "selectedDeviceName": null,
+        "status": "Select a device",
+        "debug": false,
+        "filterType": "All",
+        "letterFilter": "All Letters"
+      }
+    },
+    {
+      "label": "HA Generic Device",
+      "pluginFile": "HAGenericDeviceNode.js",
+      "backendClass": "HAGenericDeviceNode",
+      "backendSupported": true,
+      "backendFile": "HADeviceNodes.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "boolean",
+          "label": "Trigger"
+        },
+        {
+          "key": "hsv_info",
+          "type": "object",
+          "label": "HSV Info"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "all_devices",
+          "type": "lightInfo",
+          "label": "All Devices"
+        }
+      ],
+      "properties": {
+        "selectedDeviceIds": [],
+        "selectedDeviceNames": [],
+        "status": "Initializing...",
+        "haConnected": false,
+        "haWsConnected": false,
+        "debug": false,
+        "transitionTime": 1000,
+        "filterType": "All",
+        "triggerMode": "Follow",
+        "customTitle": "",
+        "enforceState": false
+      }
+    },
+    {
+      "label": "HA Lock Control",
+      "pluginFile": "HALockNode.js",
+      "backendClass": "HALockNode",
+      "backendSupported": true,
+      "backendFile": "HADeviceNodes.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "any",
+          "label": "Trigger"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "state",
+          "type": "any",
+          "label": "State"
+        },
+        {
+          "key": "is_locked",
+          "type": "any",
+          "label": "Is Locked"
+        }
+      ],
+      "properties": {
+        "deviceId": "",
+        "deviceName": "",
+        "searchText": "",
+        "currentState": "unknown",
+        "lastTrigger": null,
+        "triggerInitialized": false,
+        "retryEnabled": true,
+        "retryDelay": 5000,
+        "maxRetries": 3,
+        "retryCount": 0,
+        "lastCommandAction": null,
+        "lastCommandTime": null
+      }
+    },
+    {
+      "label": "HA Thermostat",
+      "pluginFile": "HAThermostatNode.js",
+      "backendClass": "HAThermostatNode",
+      "backendSupported": true,
+      "backendFile": "HADeviceNodes.js",
+      "inputs": [
+        {
+          "key": "target_temp",
+          "type": "any",
+          "label": "Target Temp"
+        },
+        {
+          "key": "hvac_mode",
+          "type": "any",
+          "label": "HVAC Mode"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "current_temp",
+          "type": "any",
+          "label": "Current Temp"
+        },
+        {
+          "key": "target_temp_out",
+          "type": "any",
+          "label": "Target Temp"
+        },
+        {
+          "key": "hvac_mode_out",
+          "type": "any",
+          "label": "Mode"
+        },
+        {
+          "key": "hvac_action",
+          "type": "any",
+          "label": "Action"
+        },
+        {
+          "key": "humidity",
+          "type": "any",
+          "label": "Humidity"
+        }
+      ],
+      "properties": {
+        "deviceId": "",
+        "deviceName": "",
+        "currentTemp": null,
+        "targetTemp": null,
+        "hvacMode": "off",
+        "hvacAction": "idle",
+        "humidity": null,
+        "tempUnit": "°F",
+        "minTemp": 50,
+        "maxTemp": 90,
+        "supportedModes": "HVAC_MODES"
+      }
+    },
+    {
+      "label": "HSV Control",
+      "pluginFile": "HSVControlNode.js",
+      "backendClass": null,
+      "backendSupported": false,
+      "backendFile": null,
+      "inputs": [
+        {
+          "key": "hsv_in",
+          "type": "object",
+          "label": "HSV In"
+        },
+        {
+          "key": "scene_hsv",
+          "type": "object",
+          "label": "Scene HSV"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "hsv_out",
+          "type": "object",
+          "label": "HSV Info"
+        }
+      ],
+      "properties": {
+        "hueShift": 10,
+        "saturation": 20,
+        "brightness": 128,
+        "transitionTime": 0,
+        "enableCommand": false,
+        "autoTriggerInterval": 5000,
+        "showColorOptions": true,
+        "whiteAdjust": 4000
+      }
+    },
+    {
+      "label": "HSV Modifier",
+      "pluginFile": "HSVModifierNode.js",
+      "backendClass": "HSVModifierNode",
+      "backendSupported": true,
+      "backendFile": "BufferNodes.js",
+      "inputs": [
+        {
+          "key": "hsv_in",
+          "type": "object",
+          "label": "HSV In"
+        },
+        {
+          "key": "enable",
+          "type": "boolean",
+          "label": "Enable"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "hsv_out",
+          "type": "object",
+          "label": "HSV Out"
+        }
+      ],
+      "properties": {
+        "hueShift": 0,
+        "saturationScale": 1,
+        "brightnessScale": 254,
+        "enabled": true,
+        "presets": [],
+        "lastInputHSV": null,
+        "selectedBuffer": "",
+        "selectedHsvBuffer": ""
+      }
+    },
+    {
+      "label": "Hue Effect",
+      "pluginFile": "HueEffectNode.js",
+      "backendClass": "HueEffectNode",
+      "backendSupported": true,
+      "backendFile": "HADeviceNodes.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "any",
+          "label": "Trigger"
+        },
+        {
+          "key": "hsv_in",
+          "type": "any",
+          "label": "HSV In"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "hsv_out",
+          "type": "any",
+          "label": "HSV Out"
+        },
+        {
+          "key": "active",
+          "type": "any",
+          "label": "Active"
+        },
+        {
+          "key": "applied",
+          "type": "any",
+          "label": "Applied"
+        }
+      ],
+      "properties": {
+        "entityIds": [],
+        "effect": "candle",
+        "lastTrigger": null,
+        "lastSentEffect": null,
+        "previousStates": {}
+      }
+    },
+    {
+      "label": "Hue Lights",
+      "pluginFile": "HueLightNode.js",
+      "backendClass": "HueLightNode",
+      "backendSupported": true,
+      "backendFile": "HueLightNodes.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "boolean",
+          "label": "Trigger"
+        },
+        {
+          "key": "hsv_info",
+          "type": "object",
+          "label": "HSV Info"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "all_devices",
+          "type": "lightInfo",
+          "label": "All Devices"
+        }
+      ],
+      "properties": {
+        "selectedDeviceIds": [],
+        "selectedDeviceNames": [],
+        "status": "Initializing...",
+        "bridgeConnected": false,
+        "transitionTime": 1000,
+        "customTitle": ""
+      }
+    },
+    {
+      "label": "Hysteresis",
+      "pluginFile": "HysteresisNode.js",
+      "backendClass": "HysteresisNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [
+        {
+          "key": "value",
+          "type": "number",
+          "label": "Value"
+        },
+        {
+          "key": "reset",
+          "type": "boolean",
+          "label": "Reset"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "output",
+          "type": "boolean",
+          "label": "Output"
+        },
+        {
+          "key": "state",
+          "type": "any",
+          "label": "State"
+        }
+      ],
+      "properties": {
+        "upper": 75,
+        "lower": 65,
+        "invert": false,
+        "latched": false,
+        "lastValue": null,
+        "debug": false
+      }
+    },
+    {
+      "label": "Inject",
+      "pluginFile": "InjectNode.js",
+      "backendClass": "InjectNode",
+      "backendSupported": true,
+      "backendFile": "DelayNode.js",
+      "inputs": [
+        {
+          "key": "value_in",
+          "type": "any",
+          "label": "Value Override"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "output",
+          "type": "any",
+          "label": "Output"
+        }
+      ],
+      "properties": {
+        "payloadType": "boolean",
+        "payloadValue": true,
+        "repeatMs": 0,
+        "onceDelay": 0,
+        "name": "",
+        "pulseMode": false,
+        "pulseDurationMs": 500,
+        "scheduleEnabled": false,
+        "scheduleTime": "",
+        "scheduleDays": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "lastTriggerTime": null,
+        "triggerCount": 0,
+        "isRepeating": false,
+        "onceTriggered": false,
+        "nextScheduledTime": null,
+        "isPulsing": false,
+        "pulsePending": false,
+        "debug": false
+      }
+    },
+    {
+      "label": "Integer Selector",
+      "pluginFile": "IntegerSelectorNode.js",
+      "backendClass": "IntegerSelectorNode",
+      "backendSupported": true,
+      "backendFile": "AdditionalNodes.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "value",
+          "type": "number",
+          "label": "Value"
+        }
+      ],
+      "properties": {
+        "value": 0,
+        "min": 0,
+        "max": 10
+      }
+    },
+    {
+      "label": "Kasa Lights",
+      "pluginFile": "KasaLightNode.js",
+      "backendClass": "KasaLightNode",
+      "backendSupported": true,
+      "backendFile": "KasaLightNodes.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "boolean",
+          "label": "Trigger"
+        },
+        {
+          "key": "hsv_info",
+          "type": "object",
+          "label": "HSV Info"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "all_devices",
+          "type": "lightInfo",
+          "label": "All Devices"
+        }
+      ],
+      "properties": {
+        "selectedDeviceIds": [],
+        "selectedDeviceNames": [],
+        "status": "Initializing...",
+        "kasaConnected": false,
+        "transitionTime": 1000,
+        "customTitle": ""
+      }
+    },
+    {
+      "label": "Kasa Plug Control",
+      "pluginFile": "KasaPlugNode.js",
+      "backendClass": "KasaPlugNode",
+      "backendSupported": true,
+      "backendFile": "KasaLightNodes.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "boolean",
+          "label": "Trigger"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "plug_info",
+          "type": "object",
+          "label": "Plug Info"
+        }
+      ],
+      "properties": {
+        "selectedPlugIds": [],
+        "selectedPlugNames": [],
+        "status": "Initializing...",
+        "triggerMode": "Follow",
+        "autoRefreshInterval": 5000
+      }
+    },
+    {
+      "label": "Logic Condition",
+      "pluginFile": "LogicConditionNode.js",
+      "backendClass": "LogicConditionNode",
+      "backendSupported": true,
+      "backendFile": "AdditionalNodes.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "trigger",
+          "label": "Trigger"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "condition_met",
+          "type": "trigger",
+          "label": "Condition Met"
+        },
+        {
+          "key": "action",
+          "type": "object",
+          "label": "Action Data"
+        }
+      ],
+      "properties": {
+        "selectedDeviceId": "",
+        "conditionOperator": "=",
+        "conditionValue": "",
+        "actionType": "None",
+        "setValue": 0
+      }
+    },
+    {
+      "label": "Logic Operations",
+      "pluginFile": "LogicOperationsNode.js",
+      "backendClass": "LogicOperationsNode",
+      "backendSupported": true,
+      "backendFile": "AdditionalNodes.js",
+      "inputs": [
+        {
+          "key": "in0",
+          "type": "any",
+          "label": "Input 1",
+          "note": "Input count is set by inputCount property; fragment must set inputCount and use in0..inN-1."
+        },
+        {
+          "key": "in1",
+          "type": "any",
+          "label": "Input 2",
+          "note": "Input count is set by inputCount property; fragment must set inputCount and use in0..inN-1."
+        }
+      ],
+      "outputs": [
+        {
+          "key": "result",
+          "type": "boolean",
+          "label": "Result"
+        },
+        {
+          "key": "inverse",
+          "type": "boolean",
+          "label": "Inverse"
+        },
+        {
+          "key": "value",
+          "type": "number",
+          "label": "Value"
+        },
+        {
+          "key": "variable",
+          "type": "any",
+          "label": "Variable"
+        }
+      ],
+      "properties": {
+        "mode": "AND",
+        "inputCount": 2,
+        "compareInputIndex": -1,
+        "compareOperator": ">",
+        "compareThreshold": 80,
+        "setVariable": ""
+      }
+    },
+    {
+      "label": "OR Gate",
+      "pluginFile": "OrNode.js",
+      "backendClass": "ORGateNode",
+      "backendSupported": true,
+      "backendFile": "LogicNodes.js",
+      "inputs": [
+        {
+          "key": "in0",
+          "type": "boolean",
+          "label": "Input 1",
+          "note": "Input count is set by inputCount property (2-8); fragment must set inputCount and use in0..inN-1."
+        },
+        {
+          "key": "in1",
+          "type": "boolean",
+          "label": "Input 2",
+          "note": "Input count is set by inputCount property (2-8); fragment must set inputCount and use in0..inN-1."
+        }
+      ],
+      "outputs": [
+        {
+          "key": "result",
+          "type": "boolean",
+          "label": "Result"
+        }
+      ],
+      "properties": {
+        "inputCount": 2,
+        "pulseMode": false
+      }
+    },
+    {
+      "label": "Priority Encoder",
+      "pluginFile": "PriorityEncoderNode.js",
+      "backendClass": "PriorityEncoderNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "value",
+          "type": "any",
+          "label": "Value"
+        },
+        {
+          "key": "active",
+          "type": "any",
+          "label": "Active"
+        }
+      ],
+      "properties": {
+        "inputCount": 4,
+        "labels": [],
+        "defaultValue": 0
+      }
+    },
+    {
+      "label": "Rain Suspend",
+      "pluginFile": "RainSuspendNode.js",
+      "backendClass": "RainSuspendNode",
+      "backendSupported": true,
+      "backendFile": "RainSuspendNode.js",
+      "inputs": [
+        {
+          "key": "rain",
+          "type": "boolean",
+          "label": "Rain"
+        },
+        {
+          "key": "hold",
+          "type": "boolean",
+          "label": "Hold"
+        },
+        {
+          "key": "clear",
+          "type": "boolean",
+          "label": "Clear"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "suspended",
+          "type": "boolean",
+          "label": "Suspended"
+        },
+        {
+          "key": "allow",
+          "type": "boolean",
+          "label": "Allow"
+        },
+        {
+          "key": "suspend_until",
+          "type": "number",
+          "label": "Suspend Until (ms)"
+        }
+      ],
+      "properties": {
+        "suspendDays": 3,
+        "suspendHours": 0,
+        "triggerMode": "either",
+        "suspendUntil": null,
+        "debug": false
+      }
+    },
+    {
+      "label": "Random",
+      "pluginFile": "RandomNode.js",
+      "backendClass": "RandomNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "any",
+          "label": "Trigger"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "value",
+          "type": "number",
+          "label": "Value"
+        },
+        {
+          "key": "normalized",
+          "type": "number",
+          "label": "Normalized"
+        }
+      ],
+      "properties": {
+        "min": 0,
+        "max": 100,
+        "integer": true,
+        "continuous": false,
+        "currentValue": null,
+        "normalized": null,
+        "lastTrigger": false,
+        "generationCount": 0,
+        "debug": false
+      }
+    },
+    {
+      "label": "Receiver",
+      "pluginFile": "ReceiverNode.js",
+      "backendClass": "ReceiverNode",
+      "backendSupported": true,
+      "backendFile": "BufferNodes.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "out",
+          "type": "any",
+          "label": "Output"
+        },
+        {
+          "key": "change",
+          "type": "boolean",
+          "label": "Change"
+        }
+      ],
+      "properties": {
+        "selectedBuffer": "",
+        "lastValue": null
+      }
+    },
+    {
+      "label": "Sender",
+      "pluginFile": "SenderNode.js",
+      "backendClass": "SenderNode",
+      "backendSupported": true,
+      "backendFile": "BufferNodes.js",
+      "inputs": [
+        {
+          "key": "in",
+          "type": "any",
+          "label": "Input"
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "bufferName": "Default",
+        "lastValue": null,
+        "registeredName": null
+      }
+    },
+    {
+      "label": "Smooth",
+      "pluginFile": "SmoothNode.js",
+      "backendClass": "SmoothNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [
+        {
+          "key": "input",
+          "type": "number",
+          "label": "Input"
+        },
+        {
+          "key": "reset",
+          "type": "boolean",
+          "label": "Reset"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "average",
+          "type": "number",
+          "label": "Average"
+        },
+        {
+          "key": "min",
+          "type": "number",
+          "label": "Min"
+        },
+        {
+          "key": "max",
+          "type": "number",
+          "label": "Max"
+        }
+      ],
+      "properties": {
+        "samples": 10,
+        "mode": "average",
+        "alpha": 0.2,
+        "buffer": [],
+        "emaValue": null,
+        "currentAvg": null,
+        "currentMin": null,
+        "currentMax": null,
+        "debug": false
+      }
+    },
+    {
+      "label": "Spline Value",
+      "pluginFile": "SplineCurveNode.js",
+      "backendClass": "SplineCurveNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [
+        {
+          "key": "value",
+          "type": "any",
+          "label": "VALUE"
+        },
+        {
+          "key": "trigger",
+          "type": "any",
+          "label": "TRIGGER"
+        },
+        {
+          "key": "timerDuration",
+          "type": "any",
+          "label": "TIMER DURATION"
+        },
+        {
+          "key": "startTime",
+          "type": "any",
+          "label": "START TIME"
+        },
+        {
+          "key": "endTime",
+          "type": "any",
+          "label": "END TIME"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "value",
+          "type": "any",
+          "label": "Value"
+        }
+      ],
+      "properties": {
+        "points": "createDefaultCurve()",
+        "interpolation": "catmull-rom",
+        "rangeMode": "time",
+        "startValue": 0,
+        "endValue": 100,
+        "startTimeHours": 8,
+        "startTimeMinutes": 0,
+        "startTimePeriod": "AM",
+        "endTimeHours": 6,
+        "endTimeMinutes": 0,
+        "endTimePeriod": "PM",
+        "timerDurationValue": 60,
+        "timerUnit": "seconds",
+        "timerLoopMode": "none",
+        "outputMin": 0,
+        "outputMax": 100,
+        "outputInteger": true,
+        "outputStepInterval": 1,
+        "position": 0,
+        "isInRange": false,
+        "outputValue": 0,
+        "editorWidth": 300,
+        "editorHeight": 180,
+        "collapsed": false,
+        "previewMode": false,
+        "previewPosition": 0
+      }
+    },
+    {
+      "label": "State Machine",
+      "pluginFile": "StateMachineNode.js",
+      "backendClass": "StateMachineNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "any",
+          "label": "Trigger"
+        },
+        {
+          "key": "reset",
+          "type": "boolean",
+          "label": "Reset"
+        },
+        {
+          "key": "setState",
+          "type": "any",
+          "label": "Set State"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "state",
+          "type": "any",
+          "label": "State"
+        },
+        {
+          "key": "stateIndex",
+          "type": "number",
+          "label": "Index"
+        },
+        {
+          "key": "changed",
+          "type": "boolean",
+          "label": "Changed"
+        },
+        {
+          "key": "remaining",
+          "type": "number",
+          "label": "Timer"
+        }
+      ],
+      "properties": {
+        "states": "DEFAULT_STATES",
+        "transitions": "DEFAULT_TRANSITIONS.join('\\n')",
+        "currentState": "idle",
+        "previousState": null,
+        "stateEnteredAt": null,
+        "debug": false
+      }
+    },
+    {
+      "label": "Station Schedule",
+      "pluginFile": "StationScheduleNode.js",
+      "backendClass": "StationScheduleNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "program",
+          "type": "object",
+          "label": "Program"
+        },
+        {
+          "key": "station",
+          "type": "any",
+          "label": "Station #"
+        },
+        {
+          "key": "volume",
+          "type": "any",
+          "label": "Volume %"
+        }
+      ],
+      "properties": {
+        "stations": "[...DEFAULT_STATIONS]",
+        "schedule": [],
+        "lastOutputStation": null,
+        "lastOutputVolume": null,
+        "nodeWidth": 440,
+        "nodeHeight": 320
+      }
+    },
+    {
+      "label": "Station Selector",
+      "pluginFile": "StationSelectorNode.js",
+      "backendClass": "StationSelectorNode",
+      "backendSupported": true,
+      "backendFile": "AdditionalNodes.js",
+      "inputs": [
+        {
+          "key": "stationNum",
+          "type": "any",
+          "label": "Station #"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "station",
+          "type": "any",
+          "label": "Station"
+        }
+      ],
+      "properties": {
+        "stations": "[...DEFAULT_STATIONS]",
+        "selectedStation": 0
+      }
+    },
+    {
+      "label": "Stepped Color Gradient",
+      "pluginFile": "ColorGradientNode.js",
+      "backendClass": "ColorGradientNode",
+      "backendSupported": true,
+      "backendFile": "AdditionalNodes.js",
+      "inputs": [
+        {
+          "key": "value",
+          "type": "any",
+          "label": "Value"
+        },
+        {
+          "key": "trigger",
+          "type": "any",
+          "label": "Trigger"
+        },
+        {
+          "key": "timerDuration",
+          "type": "any",
+          "label": "Timer Duration"
+        },
+        {
+          "key": "startTime",
+          "type": "any",
+          "label": "Start Time"
+        },
+        {
+          "key": "endTime",
+          "type": "any",
+          "label": "End Time"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "hsvInfo",
+          "type": "any",
+          "label": "HSV Info"
+        }
+      ],
+      "properties": {
+        "colorMode": "custom",
+        "predefinedWedge": "warm-to-cool",
+        "directMode": false,
+        "colorBias": 0.5,
+        "fromColor": {
+          "r": 255,
+          "g": 0,
+          "b": 0
+        },
+        "toColor": {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        },
+        "fromBrightness": 254,
+        "toBrightness": 254,
+        "startHue": 0,
+        "startSaturation": 100,
+        "startBrightness": 100,
+        "endHue": 240,
+        "endSaturation": 80,
+        "endBrightness": 90,
+        "rangeMode": "numerical",
+        "startValue": 20,
+        "endValue": 30,
+        "startTimeHours": 10,
+        "startTimeMinutes": 0,
+        "startTimePeriod": "AM",
+        "endTimeHours": 2,
+        "endTimeMinutes": 0,
+        "endTimePeriod": "PM",
+        "timerDurationValue": 1,
+        "timerUnit": "hours",
+        "timeSteps": 60,
+        "useBrightnessOverride": false,
+        "brightnessOverride": 254,
+        "debug": false
+      }
+    },
+    {
+      "label": "Stock Price",
+      "pluginFile": "StockPriceNode.js",
+      "backendClass": "StockPriceNode",
+      "backendSupported": true,
+      "backendFile": "StockPriceNode.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "price",
+          "type": "any",
+          "label": "Price"
+        },
+        {
+          "key": "change",
+          "type": "any",
+          "label": "Change ($)"
+        },
+        {
+          "key": "changePercent",
+          "type": "any",
+          "label": "Change (%)"
+        },
+        {
+          "key": "isUp",
+          "type": "any",
+          "label": "Is Up"
+        }
+      ],
+      "properties": {
+        "symbol": "SPY",
+        "refreshInterval": 60,
+        "lastPrice": null,
+        "priceChange": null,
+        "changePercent": null,
+        "isUp": false,
+        "lastUpdate": null,
+        "status": "Idle",
+        "error": null
+      }
+    },
+    {
+      "label": "String Concat",
+      "pluginFile": "StringConcatNode.js",
+      "backendClass": "StringConcatNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [
+        {
+          "key": "string1",
+          "type": "any",
+          "label": "String 1"
+        },
+        {
+          "key": "string2",
+          "type": "any",
+          "label": "String 2"
+        },
+        {
+          "key": "string3",
+          "type": "any",
+          "label": "String 3"
+        },
+        {
+          "key": "string4",
+          "type": "any",
+          "label": "String 4"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "result",
+          "type": "any",
+          "label": "Result"
+        }
+      ],
+      "properties": {
+        "separator": " ",
+        "prefix": "",
+        "suffix": "",
+        "skipEmpty": true
+      }
+    },
+    {
+      "label": "Sub-Graph",
+      "pluginFile": "SubGraphNode.js",
+      "backendClass": "SubGraphNode",
+      "backendSupported": true,
+      "backendFile": "SubGraphNode.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "any",
+          "label": "Trigger"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "out",
+          "type": "any",
+          "label": "Output"
+        }
+      ],
+      "properties": {
+        "name": "Untitled Sub-Graph",
+        "description": "",
+        "icon": "📦",
+        "internalNodes": [],
+        "internalConnections": [],
+        "exposedInputs": [],
+        "exposedOutputs": []
+      }
+    },
+    {
+      "label": "SubGraph Input",
+      "pluginFile": "SubGraphPortNodes.js",
+      "backendClass": null,
+      "backendSupported": false,
+      "backendFile": null,
+      "inputs": [
+        {
+          "key": "value",
+          "type": "any",
+          "label": "Value"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "value",
+          "type": "any",
+          "label": "Value"
+        }
+      ],
+      "properties": {
+        "portName": "input",
+        "portType": "any"
+      }
+    },
+    {
+      "label": "Sunrise/Sunset Trigger",
+      "pluginFile": "SunriseSunsetNode.js",
+      "backendClass": "SunriseSunsetNode",
+      "backendSupported": true,
+      "backendFile": "SunriseSunsetNode.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "state",
+          "type": "boolean",
+          "label": "State"
+        },
+        {
+          "key": "startTime",
+          "type": "string",
+          "label": "Start Time"
+        },
+        {
+          "key": "endTime",
+          "type": "string",
+          "label": "End Time"
+        }
+      ],
+      "properties": {
+        "customName": "",
+        "on_offset_hours": 0,
+        "on_offset_minutes": 30,
+        "on_offset_direction": "Before",
+        "on_enabled": true,
+        "fixed_on_hour": 6,
+        "fixed_on_minute": 0,
+        "fixed_on_ampm": "PM",
+        "fixed_on_enabled": false,
+        "off_offset_hours": 0,
+        "off_offset_minutes": 0,
+        "off_offset_direction": "Before",
+        "off_enabled": true,
+        "fixed_stop_hour": 10,
+        "fixed_stop_minute": 30,
+        "fixed_stop_ampm": "PM",
+        "fixed_stop_enabled": true,
+        "latitude": 34.0522,
+        "longitude": -118.2437,
+        "city": "Los Angeles",
+        "haToken": "",
+        "sunrise_time": null,
+        "sunset_time": null,
+        "next_on_date": null,
+        "next_off_date": null,
+        "currentState": false,
+        "status": "Initializing...",
+        "debug": false,
+        "pulseMode": true
+      }
+    },
+    {
+      "label": "Switch",
+      "pluginFile": "SwitchRouterNode.js",
+      "backendClass": "SwitchNode",
+      "backendSupported": true,
+      "backendFile": "LogicNodes.js",
+      "inputs": [
+        {
+          "key": "input",
+          "type": "any",
+          "label": "Input"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "otherwise",
+          "type": "any",
+          "label": "Otherwise"
+        }
+      ],
+      "properties": {
+        "rules": [
+          {
+            "operator": "isTrue",
+            "value": ""
+          },
+          {
+            "operator": "isFalse",
+            "value": ""
+          }
+        ],
+        "stopOnFirstMatch": true,
+        "lastMatchedRule": -1,
+        "routeCount": [
+          0,
+          0,
+          0
+        ],
+        "debug": false
+      }
+    },
+    {
+      "label": "Text String",
+      "pluginFile": "TextStringNode.js",
+      "backendClass": "TextStringNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "any",
+          "label": "Trigger"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "text",
+          "type": "any",
+          "label": "Text"
+        }
+      ],
+      "properties": {
+        "text": "",
+        "lastTriggered": false
+      }
+    },
+    {
+      "label": "Time of Day",
+      "pluginFile": "TimeOfDayNode.js",
+      "backendClass": "TimeOfDayNode",
+      "backendSupported": true,
+      "backendFile": "TimeNodes.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "state",
+          "type": "boolean",
+          "label": "State"
+        },
+        {
+          "key": "startTime",
+          "type": "string",
+          "label": "Start Time"
+        },
+        {
+          "key": "endTime",
+          "type": "string",
+          "label": "End Time"
+        }
+      ],
+      "properties": {
+        "customName": "",
+        "start_hour": 8,
+        "start_minute": 0,
+        "start_ampm": "AM",
+        "start_enabled": true,
+        "stop_hour": 6,
+        "stop_minute": 0,
+        "stop_ampm": "PM",
+        "stop_enabled": true,
+        "cycle_hour": 4,
+        "cycle_minute": 45,
+        "cycle_ampm": "AM",
+        "cycle_duration": 10,
+        "cycle_enabled": false,
+        "next_on_date": null,
+        "next_off_date": null,
+        "next_cycle_date": null,
+        "currentState": false,
+        "status": "Initializing...",
+        "debug": false,
+        "pulseMode": false
+      }
+    },
+    {
+      "label": "Time Range (Continuous)",
+      "pluginFile": "TimeRangeNode.js",
+      "backendClass": "TimeRangeNode",
+      "backendSupported": true,
+      "backendFile": "TimeNodes.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "isInRange",
+          "type": "boolean",
+          "label": "IsInRange"
+        }
+      ],
+      "properties": {
+        "startHour": 19,
+        "startMinute": 0,
+        "endHour": 21,
+        "endMinute": 0,
+        "debug": false
+      }
+    },
+    {
+      "label": "Timeline Color",
+      "pluginFile": "SplineTimelineColorNode.js",
+      "backendClass": "SplineTimelineColorNode",
+      "backendSupported": true,
+      "backendFile": "ColorNodes.js",
+      "inputs": [
+        {
+          "key": "value",
+          "type": "any",
+          "label": "Value"
+        },
+        {
+          "key": "trigger",
+          "type": "any",
+          "label": "Trigger"
+        },
+        {
+          "key": "timerDuration",
+          "type": "any",
+          "label": "Timer Duration"
+        },
+        {
+          "key": "startTime",
+          "type": "any",
+          "label": "Start Time"
+        },
+        {
+          "key": "endTime",
+          "type": "any",
+          "label": "End Time"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "hsvInfo",
+          "type": "any",
+          "label": "HSV Info"
+        }
+      ],
+      "properties": {
+        "points": "createDefaultCurve()",
+        "interpolation": "catmull-rom",
+        "editMode": "brightness",
+        "collapsed": false,
+        "rangeMode": "numerical",
+        "startValue": 0,
+        "endValue": 100,
+        "startTimeHours": 8,
+        "startTimeMinutes": 0,
+        "startTimePeriod": "AM",
+        "endTimeHours": 6,
+        "endTimeMinutes": 0,
+        "endTimePeriod": "PM",
+        "timerDurationValue": 1,
+        "timerUnit": "hours",
+        "timerLoopMode": "none",
+        "outputStepInterval": 1000,
+        "colorMode": "rainbow",
+        "colorStops": [
+          {
+            "position": 0,
+            "rgb": {
+              "r": 255,
+              "g": 100,
+              "b": 0
+            }
+          },
+          {
+            "position": 1,
+            "rgb": {
+              "r": 0,
+              "g": 100,
+              "b": 255
+            }
+          }
+        ],
+        "editorWidth": 360,
+        "editorHeight": 180,
+        "showColorEditor": false,
+        "previewMode": false,
+        "previewPosition": 0,
+        "position": 0,
+        "isInRange": false,
+        "outputHue": 0,
+        "outputSaturation": 1,
+        "outputBrightness": 254,
+        "outputRgb": {
+          "r": 128,
+          "g": 128,
+          "b": 128
+        }
+      }
+    },
+    {
+      "label": "Toggle",
+      "pluginFile": "PushbuttonNode.js",
+      "backendClass": "Toggle",
+      "backendSupported": true,
+      "backendFile": "AdditionalNodes.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "state",
+          "type": "boolean",
+          "label": "State"
+        }
+      ],
+      "properties": {
+        "state": false,
+        "pulseMode": false,
+        "lastCommand": false
+      }
+    },
+    {
+      "label": "Trigger",
+      "pluginFile": "TriggerNode.js",
+      "backendClass": "TriggerNode",
+      "backendSupported": true,
+      "backendFile": "DelayNode.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "any",
+          "label": "Trigger"
+        },
+        {
+          "key": "reset",
+          "type": "boolean",
+          "label": "Reset"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "output",
+          "type": "any",
+          "label": "Output"
+        }
+      ],
+      "properties": {
+        "sendValue": true,
+        "sendType": "boolean",
+        "waitMs": 1000,
+        "thenValue": false,
+        "thenType": "boolean",
+        "extend": false,
+        "isActive": false,
+        "countdown": 0,
+        "currentOutput": null,
+        "triggerCount": 0,
+        "debug": false
+      }
+    },
+    {
+      "label": "TTS Message Scheduler",
+      "pluginFile": "TTSMessageSchedulerNode.js",
+      "backendClass": "TTSMessageSchedulerNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "message",
+          "type": "any",
+          "label": "Message"
+        }
+      ],
+      "properties": {
+        "messages": "[...DEFAULT_MESSAGES]",
+        "lastTriggeredIndex": null,
+        "lastTriggeredText": null,
+        "debug": false
+      }
+    },
+    {
+      "label": "Watchdog",
+      "pluginFile": "WatchdogNode.js",
+      "backendClass": "CounterNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [
+        {
+          "key": "input",
+          "type": "any",
+          "label": "Input"
+        },
+        {
+          "key": "reset",
+          "type": "boolean",
+          "label": "Reset"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "alert",
+          "type": "boolean",
+          "label": "Alert"
+        },
+        {
+          "key": "lastSeen",
+          "type": "number",
+          "label": "Last Seen (s)"
+        },
+        {
+          "key": "passthrough",
+          "type": "any",
+          "label": "Passthrough"
+        }
+      ],
+      "properties": {
+        "timeout": 60,
+        "mode": "alert",
+        "lastInputTime": null,
+        "isTimedOut": false,
+        "alertFired": false,
+        "debug": false
+      }
+    },
+    {
+      "label": "Weather Logic",
+      "pluginFile": "WeatherLogicNode.js",
+      "backendClass": "WeatherLogicNode",
+      "backendSupported": true,
+      "backendFile": "WeatherNodes.js",
+      "inputs": [],
+      "outputs": [
+        {
+          "key": "all",
+          "type": "boolean",
+          "label": "All Conditions"
+        },
+        {
+          "key": "solar",
+          "type": "boolean",
+          "label": "Solar"
+        },
+        {
+          "key": "temp",
+          "type": "boolean",
+          "label": "Temp"
+        },
+        {
+          "key": "humidity",
+          "type": "boolean",
+          "label": "Humidity"
+        },
+        {
+          "key": "wind",
+          "type": "boolean",
+          "label": "Wind"
+        },
+        {
+          "key": "hourly_rain",
+          "type": "boolean",
+          "label": "Rate/Hour"
+        },
+        {
+          "key": "event_rain",
+          "type": "boolean",
+          "label": "Event Rain"
+        },
+        {
+          "key": "daily_rain",
+          "type": "boolean",
+          "label": "Daily Rain"
+        },
+        {
+          "key": "summary_text",
+          "type": "any",
+          "label": "Summary Text"
+        },
+        {
+          "key": "temp_value",
+          "type": "number",
+          "label": "Temp °F"
+        },
+        {
+          "key": "humidity_value",
+          "type": "number",
+          "label": "Humidity %"
+        },
+        {
+          "key": "wind_value",
+          "type": "number",
+          "label": "Wind mph"
+        },
+        {
+          "key": "solar_value",
+          "type": "number",
+          "label": "Solar W/m²"
+        },
+        {
+          "key": "hourly_rain_value",
+          "type": "number",
+          "label": "Rate/hr in"
+        },
+        {
+          "key": "event_rain_value",
+          "type": "number",
+          "label": "Event Rain in"
+        },
+        {
+          "key": "daily_rain_value",
+          "type": "number",
+          "label": "Daily Rain in"
+        }
+      ],
+      "properties": {
+        "solarEnabled": true,
+        "solarThresholdHigh": 750,
+        "solarThresholdLow": 500,
+        "solarInvert": false,
+        "solarLabel": "Solar",
+        "tempEnabled": true,
+        "tempThresholdHigh": 80,
+        "tempThresholdLow": 60,
+        "tempInvert": false,
+        "tempLabel": "Temp",
+        "humidityEnabled": true,
+        "humidityThresholdHigh": 70,
+        "humidityThresholdLow": 30,
+        "humidityInvert": false,
+        "humidityLabel": "Humidity",
+        "windEnabled": true,
+        "windThresholdHigh": 15,
+        "windThresholdLow": 5,
+        "windInvert": false,
+        "windLabel": "Wind",
+        "hourlyRainEnabled": true,
+        "hourlyRainThreshold": 0.1,
+        "hourlyRainInvert": false,
+        "hourlyRainLabel": "Rate Per Hour",
+        "eventRainEnabled": true,
+        "eventRainThreshold": 0.1,
+        "eventRainInvert": false,
+        "eventRainLabel": "Event Rain",
+        "dailyRainEnabled": true,
+        "dailyRainThreshold": 0.1,
+        "dailyRainInvert": false,
+        "dailyRainLabel": "Daily Rain",
+        "logicType": "OR",
+        "hysteresis": 5
+      }
+    },
+    {
+      "label": "WiZ Effect",
+      "pluginFile": "WizEffectNode.js",
+      "backendClass": "WizEffectNode",
+      "backendSupported": true,
+      "backendFile": "UtilityNodes.js",
+      "inputs": [
+        {
+          "key": "trigger",
+          "type": "any",
+          "label": "Trigger"
+        },
+        {
+          "key": "effect_name",
+          "type": "any",
+          "label": "Effect"
+        },
+        {
+          "key": "hsv_in",
+          "type": "any",
+          "label": "HSV In"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "hsv_out",
+          "type": "any",
+          "label": "HSV Out"
+        },
+        {
+          "key": "active",
+          "type": "any",
+          "label": "Active"
+        },
+        {
+          "key": "applied",
+          "type": "any",
+          "label": "Applied"
+        }
+      ],
+      "properties": {
+        "entityIds": [],
+        "effect": "Fireplace",
+        "speed": 100,
+        "lastTrigger": null,
+        "lastSentEffect": null,
+        "previousStates": {}
+      }
+    },
+    {
+      "label": "XOR Gate",
+      "pluginFile": "XorNode.js",
+      "backendClass": "XORGateNode",
+      "backendSupported": true,
+      "backendFile": "LogicNodes.js",
+      "inputs": [
+        {
+          "key": "in0",
+          "type": "boolean",
+          "label": "Input 1",
+          "note": "Input count is set by inputCount property (2-8); fragment must set inputCount and use in0..inN-1."
+        },
+        {
+          "key": "in1",
+          "type": "boolean",
+          "label": "Input 2",
+          "note": "Input count is set by inputCount property (2-8); fragment must set inputCount and use in0..inN-1."
+        }
+      ],
+      "outputs": [
+        {
+          "key": "result",
+          "type": "boolean",
+          "label": "Result"
+        }
+      ],
+      "properties": {
+        "inputCount": 2,
+        "pulseMode": false
+      }
+    }
+  ]
+}
